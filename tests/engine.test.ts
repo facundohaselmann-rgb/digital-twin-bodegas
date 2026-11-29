@@ -313,3 +313,13 @@ describe('paquetes sin terminar', () => {
     expect(r.time.p90).toBeGreaterThan(24 * 60);
   });
 });
+
+describe('CPT de Branch', () => {
+  it('un paquete de Branch que llega a RC-0 después de su retiro cuenta tarde', () => {
+    // sin tiempo esperado de procesamiento, el CPT es el primer retiro de las 08:00: lo del camión de las 07:30 no llega
+    const w = jamaicaWarehouse(); w.cptLeadMin = 0; normalize(w);
+    const r = simulate(w, { log: false }), br = r.groups.find(g => g.dest === 'branch')!;
+    expect(br.cpt.late).toBeGreaterThan(0);
+    expect(br.cpt.pct).toBeLessThan(1);
+  });
+});

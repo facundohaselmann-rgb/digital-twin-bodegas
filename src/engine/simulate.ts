@@ -510,7 +510,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   const routeBuf: Pkg[][] = Array.from({ length: R }, () => []);
   function toDest(gi: number, u: Unit): void {
     if (G[gi].dest === 'branch') {
-      u.pk.forEach(setRc0);
+      u.pk.forEach(p => setRc0(p)); // sin pasar el índice de forEach: setRc0 lo tomaría como la salida del camión
       L('brT', { sk: u.sk, n: u.pk.length });
       submit('branch', { pk: u.pk.length, base: () => Tn('branchSort', u.pk.length) + fixMissorts(u.pk), ...(G[gi].reverify ? {} : mv(D.first[gi], TV.modes.baskets)), done: () => {
         const rc: Record<string, number> = {};

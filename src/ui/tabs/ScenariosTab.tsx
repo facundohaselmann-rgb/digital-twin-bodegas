@@ -1,6 +1,7 @@
 import { KPI_KEYS, type KpiKey, type Summary } from '../../engine/kpis';
 import { PROCESSES, type Project, type Warehouse } from '../../model/types';
 import { OptimizeCard, SweepCard, type Optimizer } from './Optimize';
+import { In } from '../components/inputs';
 import { nf, pct, t } from '../../i18n';
 
 export type KpiSummaries = Record<KpiKey, Summary>;
@@ -67,7 +68,7 @@ export function ScenariosTab({ project, onActivate, onDuplicate, onRename, onDel
             const people = Math.max(0, ...w.shifts.map(x => PROCESSES.reduce((a, p) => a + x.staff[p], 0)));
             return (
               <tr key={s.id} class={active ? 'active' : ''}>
-                <td><input type="text" value={s.name} aria-label={t('sc.name')} onChange={e => onRename(s.id, e.currentTarget.value)} /></td>
+                <td><In type="text" value={s.name} aria-label={t('sc.name')} onChange={e => onRename(s.id, e.currentTarget.value)} /></td>
                 <td class="hint">{t('sc.summary', { pkgs: nf(pkgs), sorting: label[w.sorting.type], people })}</td>
                 <td>{active ? <span class="badge ok">✓ {t('sc.active')}</span> : <button class="btn sm" onClick={() => onActivate(s.id)}>{t('sc.edit')}</button>}</td>
                 <td>{project.scenarios.length > 1 && <button class="x" title={t('remove')} onClick={() => { if (confirm(t('cfg.confirmDel', { name: s.name }))) onDelete(s.id); }}>×</button>}</td>

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useWh } from '../store';
-import { Check, DaysToggle, Field, Num, Select, Text, Time } from '../components/inputs';
+import { Check, DaysToggle, Field, In, Num, Select, Text, Time } from '../components/inputs';
 import { nf, t } from '../../i18n';
 import { COST_CATEGORIES, LEGS, STAFFED, TIME_KEYS, type Days, type TimeKey, type Warehouse } from '../../model/types';
 import { MON_SAT, uid } from '../../model/defaults';
@@ -185,15 +185,15 @@ function InboundCard() {
           <h3>{t('cfg.generator')}</h3>
           <div class="sub">{t('cfg.genSub')}</div>
           <div class="frow">
-            <label class="fld"><span>{t('cfg.genTrucks')}</span><input type="number" min={1} value={gen.trucks} onChange={e => setGen({ ...gen, trucks: +e.currentTarget.value })} /></label>
-            <label class="fld"><span>{t('cfg.genFrom')}</span><input type="time" value={gen.from} onChange={e => setGen({ ...gen, from: e.currentTarget.value })} /></label>
-            <label class="fld"><span>{t('cfg.genTo')}</span><input type="time" value={gen.to} onChange={e => setGen({ ...gen, to: e.currentTarget.value })} /></label>
-            <label class="fld"><span>{t('cfg.genPkgs')}</span><input type="number" min={0} value={gen.pkgs} onChange={e => setGen({ ...gen, pkgs: +e.currentTarget.value })} /></label>
+            <label class="fld"><span>{t('cfg.genTrucks')}</span><In type="number" min={1} value={gen.trucks} onChange={e => setGen({ ...gen, trucks: +e.currentTarget.value })} /></label>
+            <label class="fld"><span>{t('cfg.genFrom')}</span><In type="time" value={gen.from} onChange={e => setGen({ ...gen, from: e.currentTarget.value })} /></label>
+            <label class="fld"><span>{t('cfg.genTo')}</span><In type="time" value={gen.to} onChange={e => setGen({ ...gen, to: e.currentTarget.value })} /></label>
+            <label class="fld"><span>{t('cfg.genPkgs')}</span><In type="number" min={0} value={gen.pkgs} onChange={e => setGen({ ...gen, pkgs: +e.currentTarget.value })} /></label>
           </div>
           <div class="frow">
-            <label class="fld"><span>{t('cfg.mixBoxes')}</span><input type="number" min={0} max={100} value={gen.boxes} onChange={e => setGen({ ...gen, boxes: +e.currentTarget.value })} /></label>
-            <label class="fld"><span>{t('cfg.mixUld')}</span><input type="number" min={0} max={100} value={gen.uld} onChange={e => setGen({ ...gen, uld: +e.currentTarget.value })} /></label>
-            <label class="fld"><span>{t('cfg.mixLoose')}</span><input type="number" min={0} max={100} value={gen.loose} onChange={e => setGen({ ...gen, loose: +e.currentTarget.value })} /></label>
+            <label class="fld"><span>{t('cfg.mixBoxes')}</span><In type="number" min={0} max={100} value={gen.boxes} onChange={e => setGen({ ...gen, boxes: +e.currentTarget.value })} /></label>
+            <label class="fld"><span>{t('cfg.mixUld')}</span><In type="number" min={0} max={100} value={gen.uld} onChange={e => setGen({ ...gen, uld: +e.currentTarget.value })} /></label>
+            <label class="fld"><span>{t('cfg.mixLoose')}</span><In type="number" min={0} max={100} value={gen.loose} onChange={e => setGen({ ...gen, loose: +e.currentTarget.value })} /></label>
           </div>
           <div class="frow" style={{ alignItems: 'center' }}>
             <span class="days">{gen.days.map((on, i) => <button type="button" class={on ? 'on' : ''} onClick={() => { const d = [...gen.days] as Days; d[i] = !d[i]; setGen({ ...gen, days: d }); }}>{t('dl' + i)}</button>)}</span>

@@ -290,6 +290,7 @@ const D: Record<string, [string, string]> = {
   'opt.relaxedP90': ['El P90 no baja de 24 h con más gente (lo fija el horario de los camiones de salida): se exigió no superar {v}.', 'P90 does not drop below 24 h with more people (the outbound truck schedule sets it): it was required not to exceed {v}.'],
   'opt.before': ['antes: {v}', 'before: {v}'],
   'opt.saving': ['Ahorro por semana', 'Weekly saving'],
+  'opt.extra': ['Costo extra por semana para cumplir', 'Extra weekly cost to meet the goal'],
   'opt.perMonth': ['{v} USD por mes', '{v} USD per month'],
   'opt.otH': ['{v} h extra por semana', '{v} overtime h per week'],
   'opt.proc': ['Personas por proceso', 'People per process'],

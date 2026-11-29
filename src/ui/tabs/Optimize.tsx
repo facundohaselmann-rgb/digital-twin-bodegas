@@ -39,6 +39,8 @@ const Bar = ({ p }: { p: number }) => <div class="pbar"><i style={{ width: `${p 
 export function OptimizeCard({ o, project, onAdd }: { o: Optimizer; project: Project; onAdd: (w: Warehouse, name: string) => void }) {
   const { opt } = o, res = opt.res, w = opt.w, stale = !!res && opt.at !== project.updatedAt;
   const active = project.scenarios.find(s => s.id === project.activeScenario)?.name ?? '';
+  // si la bodega no cumplía, la optimización suma gente y el "ahorro" es un costo extra
+  const save = res ? m(res.base, 'laborCost') - m(res.best, 'laborCost') : 0;
   return (
     <div class="card mb">
       <h2>{t('opt.title')}</h2>
@@ -59,7 +61,7 @@ export function OptimizeCard({ o, project, onAdd }: { o: Optimizer; project: Pro
         {res.relaxed.map(r => <div class="warn mb">⚠ {r === 'cpt' ? t('opt.relaxedCpt', { v: pc(res.goal.cptMin) }) : t('opt.relaxedP90', { v: hrs(res.goal.p90MaxMin) })}</div>)}
         <div class="kpigrid">
           <div class="stat"><div class="l">{t('k.laborCost')}</div><div class="v">{nf(m(res.best, 'laborCost'))} USD</div><div class="d">{t('opt.before', { v: nf(m(res.base, 'laborCost')) + ' USD' })}</div></div>
-          <div class="stat"><div class="l">{t('opt.saving')}</div><div class="v">{nf(m(res.base, 'laborCost') - m(res.best, 'laborCost'))} USD</div><div class="d">{t('opt.perMonth', { v: nf((m(res.base, 'laborCost') - m(res.best, 'laborCost')) * 52 / 12) })}</div></div>
+          <div class="stat"><div class="l">{t(save >= 0 ? 'opt.saving' : 'opt.extra')}</div><div class="v">{nf(Math.abs(save))} USD</div><div class="d">{t('opt.perMonth', { v: nf(Math.abs(save) * 52 / 12) })}</div></div>
           <div class="stat"><div class="l">{t('k.cptPct')}</div><div class="v">{pc(m(res.best, 'cptPct'))}</div><div class="d">{t('opt.before', { v: pc(m(res.base, 'cptPct')) })}</div></div>
           <div class="stat"><div class="l">P90</div><div class="v">{hrs(m(res.best, 'timeP90'))}</div><div class="d">{t('opt.before', { v: hrs(m(res.base, 'timeP90')) })}</div></div>
           <div class="stat"><div class="l">{t('k.util')}</div><div class="v">{pc(m(res.best, 'util'))}</div><div class="d">{t('opt.otH', { v: nf(m(res.best, 'otH'), 1) })}</div></div>

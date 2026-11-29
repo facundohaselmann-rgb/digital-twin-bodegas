@@ -69,6 +69,15 @@ await pg.waitForFunction(() => [...document.querySelectorAll('.card h2')].find(h
 console.log('barrido:', await pg.locator('.card:has(h2:text("Barrido de volumen")) p b').textContent());
 let t0 = Date.now();
 await pg.click('button:has-text("Optimizar «")');
+// mientras optimiza se puede seguir editando: lo que se escribe no se borra con cada aviso de avance
+await pg.click('nav button:nth-child(4)'); await pg.click('.subnav button:nth-child(4)');
+const typing = pg.locator('.shift').first().locator('.staffgrid input').nth(0);
+const keep = await typing.inputValue();
+await typing.fill('8'); await pg.waitForTimeout(1500);
+const typed = await typing.inputValue();
+await typing.fill(keep); await pg.click('nav button:nth-child(3)');
+console.log('escribir mientras optimiza:', keep, '→', typed);
+if (typed !== '8') errs.push('lo que se escribe se borra mientras corre la optimización');
 await pg.waitForSelector('button:has-text("Crear escenario con esta dotación")', { timeout: 300000 });
 const optCard = pg.locator('.card:has(h2:text("Optimizar dotación"))');
 console.log('optimización:', Math.round((Date.now() - t0) / 1000), 's ·', await optCard.locator('.badge.ok').textContent().catch(() => 'sin badge'), '·',

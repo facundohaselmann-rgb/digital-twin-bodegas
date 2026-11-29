@@ -1,4 +1,5 @@
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren, JSX } from 'preact';
+import { useState } from 'preact/hooks';
 import { getPath, setPath, useWh } from '../store';
 import { t } from '../../i18n';
 import type { Days } from '../../model/types';
@@ -13,11 +14,18 @@ export function Field({ label, children, hint, w }: { label: string; children: C
   );
 }
 
+/** Campo que no se pisa mientras se escribe: Preact vuelve a poner `value` en cada render (y la simulación re-renderiza
+    seguido con su avance), así que con el foco adentro no se le pasa; al salir muestra otra vez el valor del modelo. */
+export function In(p: JSX.IntrinsicElements['input']) {
+  const [focus, setFocus] = useState(false);
+  return <input {...p} value={focus ? undefined : p.value} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} />;
+}
+
 export function Num({ path, min, max, step, width, disabled }: { path: string; min?: number; max?: number; step?: number | 'any'; width?: number; disabled?: boolean }) {
   const { w, update } = useWh();
   const v = getPath(w, path) as number;
   return (
-    <input type="number" value={v ?? 0} min={min} max={max} step={step ?? 'any'} disabled={disabled}
+    <In type="number" value={v ?? 0} min={min} max={max} step={step ?? 'any'} disabled={disabled}
       style={width ? { width: width + 'px' } : undefined}
       onChange={e => { const raw = e.currentTarget.value; const x = raw === '' ? 0 : +raw; update(o => setPath(o, path, isFinite(x) ? x : 0)); }} />
   );
@@ -26,7 +34,7 @@ export function Num({ path, min, max, step, width, disabled }: { path: string; m
 export function Text({ path, width, placeholder }: { path: string; width?: number; placeholder?: string }) {
   const { w, update } = useWh();
   return (
-    <input type="text" value={(getPath(w, path) as string) ?? ''} placeholder={placeholder}
+    <In type="text" value={(getPath(w, path) as string) ?? ''} placeholder={placeholder}
       style={width ? { width: width + 'px' } : undefined}
       onChange={e => { const v = e.currentTarget.value; update(o => setPath(o, path, v)); }} />
   );
@@ -35,7 +43,7 @@ export function Text({ path, width, placeholder }: { path: string; width?: numbe
 export function Time({ path }: { path: string }) {
   const { w, update } = useWh();
   return (
-    <input type="time" value={(getPath(w, path) as string) ?? ''}
+    <In type="time" value={(getPath(w, path) as string) ?? ''}
       onChange={e => { const v = e.currentTarget.value; if (v) update(o => setPath(o, path, v)); }} />
   );
 }
