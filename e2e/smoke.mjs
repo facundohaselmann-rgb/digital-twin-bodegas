@@ -11,6 +11,8 @@ const errs = [];
 const b = await chromium.launch();
 const pg = await b.newPage({ viewport: { width: 1440, height: 1000 } });
 pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+let workers = 0;
+pg.on('worker', () => workers++);
 pg.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errs.push('CONSOLE ' + m.text()); });
 await pg.goto(file);
 await pg.waitForSelector('#plan g#fx', { state: 'attached', timeout: 15000 });
@@ -59,6 +61,33 @@ await pg.fill('.rep-ctl textarea', 'Conclusión de prueba');
 await pg.click('nav button:nth-child(1)'); await pg.click('nav button:nth-child(5)'); await pg.waitForSelector('.rep-ctl textarea');
 if (await pg.locator('.rep-ctl textarea').inputValue() !== 'Conclusión de prueba') errs.push('se perdió la conclusión editada al cambiar de pestaña');
 await shot('report.png');
+// escenarios: barrido de volumen y optimización de dotación (con workers en paralelo)
+await pg.click('nav button:nth-child(3)'); await pg.waitForTimeout(300);
+const nSc = await pg.locator('.card').first().locator('tbody tr').count();
+await pg.click('button:has-text("Simular volúmenes")');
+await pg.waitForFunction(() => [...document.querySelectorAll('.card h2')].find(h => h.textContent === 'Barrido de volumen')?.parentElement?.querySelectorAll('tbody tr').length === 7, null, { timeout: 120000 });
+console.log('barrido:', await pg.locator('.card:has(h2:text("Barrido de volumen")) p b').textContent());
+let t0 = Date.now();
+await pg.click('button:has-text("Optimizar «")');
+// mientras optimiza se puede seguir editando: lo que se escribe no se borra con cada aviso de avance
+await pg.click('nav button:nth-child(4)'); await pg.click('.subnav button:nth-child(4)');
+const typing = pg.locator('.shift').first().locator('.staffgrid input').nth(0);
+const keep = await typing.inputValue();
+await typing.fill('8'); await pg.waitForTimeout(1500);
+const typed = await typing.inputValue();
+await typing.fill(keep); await pg.click('nav button:nth-child(3)');
+console.log('escribir mientras optimiza:', keep, '→', typed);
+if (typed !== '8') errs.push('lo que se escribe se borra mientras corre la optimización');
+await pg.waitForSelector('button:has-text("Crear escenario con esta dotación")', { timeout: 300000 });
+const optCard = pg.locator('.card:has(h2:text("Optimizar dotación"))');
+console.log('optimización:', Math.round((Date.now() - t0) / 1000), 's ·', await optCard.locator('.badge.ok').textContent().catch(() => 'sin badge'), '·',
+  (await optCard.locator('tr.tot').textContent()).replace(/\s+/g, ' '));
+await shot('optimize.png');
+await pg.click('button:has-text("Crear escenario con esta dotación")'); await pg.waitForTimeout(400);
+const nSc2 = await pg.locator('.card').first().locator('tbody tr').count();
+const active = await pg.locator('.topbar select option:checked').textContent();
+console.log('escenario creado:', active, '·', nSc, '→', nSc2);
+if (nSc2 !== nSc + 1 || !/optimizado/.test(active)) errs.push('no se creó el escenario optimizado');
 // cambiar idioma
 await pg.click('.langsw button:nth-child(2)'); await pg.waitForTimeout(300);
 const navEn = await pg.evaluate(() => document.querySelector('nav')?.textContent);
@@ -115,6 +144,8 @@ await pg.waitForSelector('#plan image.p-bgimg', { state: 'attached', timeout: 10
 await shot('plan_bg.png');
 const worker = await pg.evaluate(() => typeof Worker);
 console.log('Worker:', worker);
+console.log('workers creados:', workers);
+if (workers < 4) errs.push('las simulaciones no corren en workers (el worker no carga)');
 console.log('ERRORS:', errs.length ? errs : 'ninguno');
 await b.close();
 if (errs.length) process.exit(1);

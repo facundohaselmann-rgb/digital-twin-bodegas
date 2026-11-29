@@ -30,11 +30,13 @@ Cada cambio se vuelve a simular al instante y se puede deshacer (↶ o Ctrl+Z, h
 | Sorting de entrada | Uno por bodega: **manual con PDA**, **Pick to Light** o **sorter automático** (puntos de inducción, capacidad de la máquina, bocas, límites de peso y medidas, no leídos). Los paquetes que no entran en el sorter y las bocas compartidas se clasifican a mano. El sorting de rutas y la reverificación son siempre manuales con PDA |
 | Hospital | % de excepciones en Scan 1 (más los no leídos del sorter). Un % se reetiqueta y vuelve a sorting; el resto va a destrucción |
 | Personal multiskill | Cada persona arranca en su puesto. Cuando se queda sin trabajo espera un tiempo (10 min por defecto) por si vuelve a haber trabajo en su puesto; si no, pasa al siguiente proceso con trabajo pendiente (la carga va primero si hay un camión esperando). Vuelve a su puesto cuando tiene trabajo, sin esperar. Cada cambio cuesta unos minutos (configurable) |
-| CPT | Por grupo de sorting: la salida del camión (Stage out) o el retiro del cartero de cada ruta (Branch). El CPT de un paquete es el primero que queda al menos el *tiempo esperado de procesamiento* después de su WI-2. En Branch sin reverificación, el RC-0 ocurre cuando se llena el canasto |
+| CPT | Por grupo de sorting (y global de la bodega): la salida del camión (Stage out) o el retiro del cartero de cada ruta (Branch). El CPT de un paquete es el primero que queda al menos el *tiempo esperado de procesamiento* después de su WI-2. En Branch sin reverificación, el RC-0 ocurre cuando se llena el canasto. Los paquetes que quedan sin terminar cuentan fuera de CPT y entran al P90 con lo que esperaron hasta el final de la simulación (si no, el CPT y el P90 mejorarían cuanto menos se procesa) |
 | Carteros | Ventanas de retiro configurables (por defecto, mañana y tarde) |
 | Discrepancias | Faltantes de aduana (WI-2 sin WI-3: se reportan solos, no cuentan para volumen ni CPT), errores de sorting (se corrigen en el momento en AV-1 o LM-1) y faltantes de cartero en LM-1 (se buscan; si aparecen salen de inmediato, si no son siniestros de bodega) |
 | Costos (USD) | Mano de obra por horas pagadas y costo hora de cada turno, horas extra con multiplicador, costos fijos mensuales por categoría (alquiler, servicios, seguridad, limpieza, equipos, sistemas, seguros, supervisión) prorrateados a la semana, insumos. **Costo por paquete entrante** |
-| Corridas múltiples | 20 corridas con distintas semillas por defecto; cada KPI con media ± margen al 95 % |
+| Corridas múltiples | 20 corridas con distintas semillas por defecto; cada KPI con media ± margen al 95 %. Se reparten entre los núcleos de la computadora (Web Workers), sin trabar la pantalla |
+| Optimización de dotación | En **Escenarios**: busca cuántas personas poner en cada proceso y turno, y cuántas horas dura cada turno (mínimo 6 h), para el menor costo de mano de obra con CPT global ≥ 95 %, P90 WI-2 → RC-0 menor a 24 h y nada pendiente al cierre de la semana. Puede cerrar un turno si no hace falta y elige horas extra solo si salen más baratas que otra persona. Prueba cada dotación con 5 corridas (las mismas semillas para todas) y confirma el resultado con 20; informa en cuántas cumple. Si una meta no se alcanza ni con más gente (por el horario de los camiones), lo avisa y exige no empeorarla. El resultado se guarda como escenario nuevo. Usa los tiempos estándar cargados: hasta la calibración, son de catálogo |
+| Barrido de volumen | Con la dotación actual simula del 80 % al 200 % del volumen y marca hasta dónde se cumplen el CPT, el P90 y el cierre sin pendientes, con el costo por paquete de cada nivel |
 | Escenarios | Cada proyecto trae 3 escenarios (base, +20 % volumen y otro tipo de sorting). Se editan, duplican y comparan lado a lado |
 | Reporte | Pestaña **Reporte**: A4 vertical con portada y 8 secciones a elección (resumen ejecutivo, escenarios, costos, CPT por grupo, plano, retornos, supuestos). La conclusión del resumen se arma sola con los resultados y se puede editar. Se exporta con la impresión de Chrome ("Guardar como PDF"). Resultados también se exportan a CSV |
 | Layout y plano | **✎ Editar plano** en la pestaña del plano: cada proceso, cada grupo de canastos, cada carril de Stage out, cada puerta de carga, Branch y la salida de carteros es una zona en metros que se arrastra y se redimensiona. El plano real se carga de fondo como **PDF** (se elige la página), **imagen** (PNG/JPG) o **CAD en DXF** (con sus medidas); la escala se fija marcando dos puntos de una medida conocida. El DWG se exporta antes como DXF o PDF. Cada escenario tiene su propia disposición; el plano de fondo es del proyecto |
@@ -65,7 +67,7 @@ Para publicar una versión, se copia `dist/index.html` a `releases/digital-twin-
 ```
 src/
   model/      tipos (modelo de datos v2), plantillas, validación, utilidades de tiempo
-  engine/     motor de eventos discretos (semanal), RNG, cola O(1), Web Worker
+  engine/     motor de eventos discretos (semanal), RNG, cola O(1), Web Workers en paralelo, optimizador de dotación
   plan/       plano SVG animado desde el layout, reproductor del log e importadores de plano (PDF, imagen, DXF)
   storage/    archivos de proyecto .dtwin (File System Access API) y autoguardado
   i18n/       textos en español e inglés
@@ -84,6 +86,7 @@ Los CSV con datos de paquetes **no se suben a este repositorio** (están en `.gi
 
 - **Iteración 4 (MVP):** layout sobre el plano real (PDF, imagen o DXF) con escala y distancias.
 - **Iteración 5:** retornos (DV-1, LM-4, RT-1, RT-2) y nombre MAT.
-- **Iteración 6 (esta versión):** rediseño de la interfaz y del reporte con el sistema de diseño de MailAmericas (solo escritorio): menú lateral, configuración en 9 secciones, panel por zona en el plano, indicadores desplegables, deshacer y reporte A4.
-- **Iteración 7:** calibración con históricos (CSV).
-- **Siguientes:** layout completo con muros, columnas, pasillos y equipos limitados, optimización de dotación.
+- **Iteración 6:** rediseño de la interfaz y del reporte con el sistema de diseño de MailAmericas (solo escritorio): menú lateral, configuración en 9 secciones, panel por zona en el plano, indicadores desplegables, deshacer y reporte A4.
+- **Iteración 7 (esta versión):** optimización de dotación y barrido de volumen.
+- **Iteración 8:** calibración con históricos (CSV), cuando lleguen los datos.
+- **En espera:** equipos limitados (si en alguna bodega se espera por transpaletas o carros), muros y pasillos (cuando haya planos reales), escenario de pico de varias semanas.

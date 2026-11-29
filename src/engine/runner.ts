@@ -42,29 +42,36 @@ export function runSimulation(w: Warehouse, opt: SimOptions = {}): Promise<{ r: 
   }).then(x => ({ ...x, inWorker: true }), () => direct());
 }
 
-/* Corridas múltiples en un worker propio: una llamada nueva cancela la anterior (el usuario cambió algo). */
-let batchWorker: Worker | null = null;
-let batchSeq = 0;
-let cancelPrev: (() => void) | null = null;
+/* Corridas múltiples repartidas entre varios workers (uno por núcleo, menos uno para la pantalla).
+   Cada canal se cancela por separado: una llamada nueva en el mismo canal cancela la anterior (el usuario
+   cambió algo); la optimización usa su propio canal para que editar la bodega no la corte. */
 export const CANCELLED = 'cancelled';
-export function runBatch(ws: Warehouse[], n: number, onProgress?: (p: number) => void): Promise<Kpis[][]> {
-  batchWorker?.terminate();
-  batchWorker = null;
-  cancelPrev?.();
-  const id = ++batchSeq;
+const cancels = new Map<string, () => void>();
+export const cancelBatch = (channel: string): void => cancels.get(channel)?.();
+export function runBatch(ws: Warehouse[], n: number, onProgress?: (p: number) => void, channel = 'main'): Promise<Kpis[][]> {
+  cancelBatch(channel);
   const direct = () => ws.map(w => Array.from({ length: n }, (_, k) => kpis(simulate(w, { seed: w.seed + k, log: false }), w)));
   if (workerFailed) return Promise.resolve().then(direct);
+  const jobs = ws.flatMap((_, i) => Array.from({ length: n }, (_, k) => [i, k] as [number, number]));
+  if (!jobs.length) return Promise.resolve(ws.map(() => []));
+  const nw = Math.max(1, Math.min(jobs.length, (navigator.hardwareConcurrency || 2) - 1));
   return new Promise<Kpis[][]>((resolve, reject) => {
-    cancelPrev = () => reject(new Error(CANCELLED));
-    try { batchWorker = new SimWorker(); } catch { resolve(direct()); return; }
-    const wk = batchWorker;
-    wk.onmessage = (e: MessageEvent<{ id: number; progress?: number; batch?: Kpis[][]; error?: string }>) => {
-      if (e.data.id !== id) return;
-      if (e.data.progress != null) onProgress?.(e.data.progress);
-      else if (e.data.batch) { resolve(e.data.batch); wk.terminate(); if (batchWorker === wk) batchWorker = null; }
-      else reject(new Error(e.data.error ?? 'error'));
-    };
-    wk.onerror = () => reject(new Error('worker'));
-    wk.postMessage({ id, kind: 'batch', ws, n });
+    const out = ws.map(() => new Array<Kpis>(n)), wks: Worker[] = [];
+    let done = 0, alive = true;
+    const stop = (): void => { alive = false; wks.forEach(x => x.terminate()); if (cancels.get(channel) === cancel) cancels.delete(channel); };
+    const cancel = (): void => { stop(); reject(new Error(CANCELLED)); };
+    cancels.set(channel, cancel);
+    try { for (let i = 0; i < nw; i++) wks.push(new SimWorker()); } catch { stop(); resolve(direct()); return; }
+    wks.forEach((wk, wi) => {
+      wk.onmessage = (e: MessageEvent<{ i?: number; k?: number; kp?: Kpis; error?: string }>) => {
+        if (!alive) return;
+        if (e.data.error || !e.data.kp) { stop(); reject(new Error(e.data.error ?? 'error')); return; }
+        out[e.data.i!][e.data.k!] = e.data.kp;
+        onProgress?.(++done / jobs.length);
+        if (done === jobs.length) { stop(); resolve(out); }
+      };
+      wk.onerror = () => { if (alive) { stop(); reject(new Error('worker')); } };
+      wk.postMessage({ kind: 'jobs', ws, jobs: jobs.filter((_, j) => j % nw === wi) });
+    });
   });
 }

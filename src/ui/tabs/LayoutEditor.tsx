@@ -1,6 +1,7 @@
 /* Editor de disposición: zonas arrastrables sobre el plano real (PDF, imagen o DXF) en metros. */
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { useWh } from '../store';
+import { In } from '../components/inputs';
 import { nf, t } from '../../i18n';
 import type { Layout, PlanBackground, Project, Warehouse, Zone } from '../../model/types';
 import { autoLayout, distances, ensureLayout, fitPlan, zoneKey } from '../../model/layout';
@@ -117,8 +118,8 @@ export function LayoutEditor({ plan, onProject, onClose, say }: { plan: PlanBack
         <input ref={fileRef} type="file" hidden accept=".pdf,.png,.jpg,.jpeg,.webp,.dxf,.dwg" onChange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) load(f); }} />
         {plan && <button class={'btn' + (scaleMode ? ' pri' : '')} onClick={() => setScaleMode(scaleMode ? null : [])}>{t('ed.scale')}</button>}
         {plan && <button class="btn" onClick={() => { if (confirm(t('ed.removeAsk'))) onProject(p => { p.plan = null; }); }}>{t('ed.remove')}</button>}
-        <label class="fld inl"><span>{t('ed.width')}</span><input type="number" min={5} step={0.5} value={Math.round(L.widthM * 10) / 10} disabled={!!plan} onChange={e => size('widthM', +e.currentTarget.value)} /></label>
-        <label class="fld inl"><span>{t('ed.height')}</span><input type="number" min={5} step={0.5} value={Math.round(L.heightM * 10) / 10} disabled={!!plan} onChange={e => size('heightM', +e.currentTarget.value)} /></label>
+        <label class="fld inl"><span>{t('ed.width')}</span><In type="number" min={5} step={0.5} value={Math.round(L.widthM * 10) / 10} disabled={!!plan} onChange={e => size('widthM', +e.currentTarget.value)} /></label>
+        <label class="fld inl"><span>{t('ed.height')}</span><In type="number" min={5} step={0.5} value={Math.round(L.heightM * 10) / 10} disabled={!!plan} onChange={e => size('heightM', +e.currentTarget.value)} /></label>
         <button class="btn" onClick={() => { if (confirm(t('ed.resetAsk'))) update(o => { ensureLayout(o); const a = autoLayout(o); if (plan) { a.widthM = plan.w * plan.scale; a.heightM = plan.h * plan.scale; } o.layout = a; }); }}>{t('ed.reset')}</button>
         <button class="btn pri" onClick={onClose}>{t('ed.done')}</button>
       </div>

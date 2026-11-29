@@ -1,5 +1,7 @@
 import { KPI_KEYS, type KpiKey, type Summary } from '../../engine/kpis';
-import { PROCESSES, type Project } from '../../model/types';
+import { PROCESSES, type Project, type Warehouse } from '../../model/types';
+import { OptimizeCard, SweepCard, type Optimizer } from './Optimize';
+import { In } from '../components/inputs';
 import { nf, pct, t } from '../../i18n';
 
 export type KpiSummaries = Record<KpiKey, Summary>;
@@ -11,6 +13,7 @@ export function fmtKpi(k: KpiKey, v: number, signed = false): string {
   const sg = signed && v > 0 ? '+' : '';
   if (k === 'cptPct' || k === 'util') return sg + nf(v * 100, 1) + (signed ? ' pp' : ' %');
   if (k === 'costPerPkg' || k === 'returnCost') return sg + nf(v, 3);
+  if (k === 'laborCost') return sg + nf(v) + ' USD';
   if (k.startsWith('time')) return sg + nf(v / 60, 1) + ' h';
   if (k === 'busyH' || k === 'otH') return sg + nf(v, 1) + ' h';
   if (k === 'travelKm') return sg + nf(v, 1) + ' km';
@@ -47,9 +50,10 @@ interface Props {
   project: Project;
   onActivate: (id: string) => void; onDuplicate: () => void; onRename: (id: string, name: string) => void; onDelete: (id: string) => void;
   onCompare: () => void; cmp: Comparison | null; progress: number | null; stale: boolean;
+  opt: Optimizer; onAddScenario: (w: Warehouse, name: string) => void;
 }
 
-export function ScenariosTab({ project, onActivate, onDuplicate, onRename, onDelete, onCompare, cmp, progress, stale }: Props) {
+export function ScenariosTab({ project, onActivate, onDuplicate, onRename, onDelete, onCompare, cmp, progress, stale, opt, onAddScenario }: Props) {
   const label = { manual: t('cfg.stManual'), ptl: t('cfg.stPtl'), sorter: t('cfg.stSorter') };
   return (
     <div>
@@ -64,7 +68,7 @@ export function ScenariosTab({ project, onActivate, onDuplicate, onRename, onDel
             const people = Math.max(0, ...w.shifts.map(x => PROCESSES.reduce((a, p) => a + x.staff[p], 0)));
             return (
               <tr key={s.id} class={active ? 'active' : ''}>
-                <td><input type="text" value={s.name} aria-label={t('sc.name')} onChange={e => onRename(s.id, e.currentTarget.value)} /></td>
+                <td><In type="text" value={s.name} aria-label={t('sc.name')} onChange={e => onRename(s.id, e.currentTarget.value)} /></td>
                 <td class="hint">{t('sc.summary', { pkgs: nf(pkgs), sorting: label[w.sorting.type], people })}</td>
                 <td>{active ? <span class="badge ok">✓ {t('sc.active')}</span> : <button class="btn sm" onClick={() => onActivate(s.id)}>{t('sc.edit')}</button>}</td>
                 <td>{project.scenarios.length > 1 && <button class="x" title={t('remove')} onClick={() => { if (confirm(t('cfg.confirmDel', { name: s.name }))) onDelete(s.id); }}>×</button>}</td>
@@ -77,6 +81,8 @@ export function ScenariosTab({ project, onActivate, onDuplicate, onRename, onDel
           <button class="btn pri" disabled={progress != null} onClick={onCompare}>{progress != null ? t('sc.comparing', { p: pct(progress) }) : t('sc.compare')}</button>
         </div>
       </div>
+      <OptimizeCard o={opt} project={project} onAdd={onAddScenario} />
+      <SweepCard o={opt} project={project} />
       {cmp && (
         <div class="card">
           <h2>{t('res.cmp')}</h2>
