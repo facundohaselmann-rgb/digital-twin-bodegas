@@ -299,3 +299,17 @@ describe('escala', () => {
     expect(ms).toBeLessThan(15000);
   });
 });
+
+describe('paquetes sin terminar', () => {
+  it('cuentan fuera de CPT y con su espera en el P90 (sin turno noche quedan miles pendientes)', () => {
+    const w = jamaicaWarehouse();
+    Object.keys(w.shifts[1].staff).forEach(p => { w.shifts[1].staff[p as keyof typeof w.shifts[1]['staff']] = 0; });
+    normalize(w);
+    const r = simulate(w, { log: false });
+    expect(r.totals.unfinished).toBeGreaterThan(1000);
+    expect(r.cpt.n).toBe(r.totals.inbound - r.hospital.destroyed); // todos los paquetes cuentan, terminados o no
+    expect(r.time.n).toBe(r.cpt.n);
+    expect(r.cpt.pct).toBeLessThan(0.9);
+    expect(r.time.p90).toBeGreaterThan(24 * 60);
+  });
+});

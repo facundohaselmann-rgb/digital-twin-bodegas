@@ -62,7 +62,7 @@ export interface SimResult {
 }
 
 /* ------------------------------------------------------------------ */
-interface Pkg { ti: number; g: number; s: number; r: number; vol: number; kg: number; wi2: number; bi: number; nc: boolean; relabeled: boolean; bad: boolean }
+interface Pkg { ti: number; g: number; s: number; r: number; vol: number; kg: number; wi2: number; bi: number; nc: boolean; relabeled: boolean; bad: boolean; done: boolean }
 interface Unit { pk: Pkg[]; sk: string | null; m3: number; kg: number }
 /** tr: minutos de traslado de la tarea (a productividad 100 %); m: metros recorridos. */
 interface Job { pk: number; base: () => number; tr?: number; m?: number; cust?: boolean; machine?: () => number; start?: () => void; done: () => void; cancelled?: boolean; started?: boolean; eq?: number; free?: boolean }
@@ -306,12 +306,12 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     const kg = pr.weightKg * fk;
     // shortcut: se comparan las medidas sin rotar el paquete; alcanza mientras no se modelen paquetes alargados
     const nc = ST === 'sorter' && (kg > SR.maxKg || pr.lengthCm * f > SR.maxLengthCm || pr.widthCm * f > SR.maxWidthCm || pr.heightCm * f > SR.maxHeightCm);
-    return { ti, g, s, r: G[g].dest === 'branch' ? Math.floor(rnd() * R) : -1, vol: (pr.lengthCm * pr.widthCm * pr.heightCm / 1000) * f * f * f, kg, wi2: -1, bi: -1, nc, relabeled: false, bad: false };
+    return { ti, g, s, r: G[g].dest === 'branch' ? Math.floor(rnd() * R) : -1, vol: (pr.lengthCm * pr.widthCm * pr.heightCm / 1000) * f * f * f, kg, wi2: -1, bi: -1, nc, relabeled: false, bad: false, done: false };
   };
 
   interface InTruck { ti: number; name: string; day: number; arr: number; ulds: Pkg[][]; boxes: Pkg[][]; loose: Pkg[]; total: number; sorted: number; looseDone: number; unloadLeft: number; unloadEnd: number | null; sortEnd: number | null }
   const trucks: InTruck[] = [];
-  const groupTot = G.map(() => 0), routeTot = new Array(R).fill(0);
+  const groupTot = G.map(() => 0), routeTot = new Array(R).fill(0), allPk: Pkg[] = [];
   let totPk = 0, totBoxes = 0, totUld = 0, totLoose = 0, totKg = 0, totL = 0;
   W.inbound.forEach(def => {
     for (let d = 0; d < 7; d++) {
@@ -322,7 +322,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
       const mt = def.mix.boxes + def.mix.uld + def.mix.loose || 1;
       const nU = Math.round(n * def.mix.uld / mt), nL = Math.round(n * def.mix.loose / mt), nB = Math.max(0, n - nU - nL);
       const ti = trucks.length;
-      const mk = (k: number): Pkg[] => { const a: Pkg[] = []; for (let i = 0; i < k; i++) { const p = makePkg(ti); a.push(p); groupTot[p.g]++; if (p.r >= 0) routeTot[p.r]++; totKg += p.kg; totL += p.vol; } return a; };
+      const mk = (k: number): Pkg[] => { const a: Pkg[] = []; for (let i = 0; i < k; i++) { const p = makePkg(ti); a.push(p); allPk.push(p); groupTot[p.g]++; if (p.r >= 0) routeTot[p.r]++; totKg += p.kg; totL += p.vol; } return a; };
       const chunk = (arr2: Pkg[], size: number): Pkg[][] => { const out: Pkg[][] = []; for (let i = 0; i < arr2.length; i += size) out.push(arr2.slice(i, i + size)); return out; };
       const ulds = chunk(mk(nU), def.pkgsPerUld), boxes = chunk(mk(nB), def.pkgsPerBox), loose = mk(nL);
       trucks.push({ ti, name: def.name, day: d, arr, ulds, boxes, loose, total: n, sorted: 0, looseDone: 0, unloadLeft: ulds.length + boxes.length + loose.length, unloadEnd: null, sortEnd: null });
@@ -349,16 +349,21 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   const times: number[] = [], timesG: number[][] = G.map(() => []);
   const cptRec = G.map(() => ({ n: 0, onTime: 0, noCpt: 0, delays: [] as number[] }));
   /** `left`: salida programada del camión en que se fue (Stage out); si salió en su camión del CPT, cumple aunque la carga termine justo después. */
-  const setRc0 = (pk: Pkg, left?: number): void => {
-    EV['RC-0']++; hadd('rc0', 1); dayRc0[Math.min(13, Math.floor(now / DAY))]++;
-    const d = now - pk.wi2; times.push(d); timesG[pk.g].push(d);
+  /** Tiempo WI-2 → `end` y CPT de un paquete; `t0` es su WI-2 (o la llegada del camión si nunca se descargó). */
+  const record = (pk: Pkg, t0: number, end: number, left?: number): void => {
+    const d = end - t0; times.push(d); timesG[pk.g].push(d);
     const list = G[pk.g].dest === 'branch' ? cptRoute[pk.r] : cptStage[pk.g];
-    const cpt = list.find(x => x >= pk.wi2 + W.cptLeadMin);
+    const cpt = list.find(x => x >= t0 + W.cptLeadMin);
     const c = cptRec[pk.g];
     c.n++;
     if (cpt == null) c.noCpt++;
-    else if ((left ?? now) <= cpt + 1e-9) c.onTime++;
-    else c.delays.push(now - cpt);
+    else if ((left ?? end) <= cpt + 1e-9) c.onTime++;
+    else c.delays.push(end - cpt);
+  };
+  const setRc0 = (pk: Pkg, left?: number): void => {
+    EV['RC-0']++; hadd('rc0', 1); dayRc0[Math.min(13, Math.floor(now / DAY))]++;
+    pk.done = true;
+    record(pk, pk.wi2, now, left);
   };
 
   /* paso 1-2: llegada → descarga → desconsolidación */
@@ -367,7 +372,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     L('inA', { ti: tr.ti, n: tr.total });
     if (!tr.total) { tr.unloadEnd = now; tr.sortEnd = now; L('inD', { ti: tr.ti }); return; }
     const unloadDone = (): void => { if (--tr.unloadLeft === 0) { tr.unloadEnd = now; L('inD', { ti: tr.ti }); } };
-    const toSort = (pk: Pkg[]): void => pk.forEach(p => { if (rnd() * 100 < DIS.customsPct) { disc.customs++; finish(); resolve(p); } else submitSort(p); });
+    const toSort = (pk: Pkg[]): void => pk.forEach(p => { if (rnd() * 100 < DIS.customsPct) { disc.customs++; p.done = true; finish(); resolve(p); } else submitSort(p); });
     tr.ulds.forEach(u => submit('unload', { pk: u.length, base: () => T('unloadUld'), ...mv(D.unloadDecon, 'jack'), done: () => {
       u.forEach(p => (p.wi2 = now)); EV['WI-2'] += u.length; L('unl', { k: 'u' }); unloadDone();
       submit('decon', { pk: u.length, base: () => T('emptyUld'), ...mv(D.deconSort, TV.modes.feed, u.length / cap.containerPkgs), start: () => L('decS', { k: 'u' }), done: () => { L('decE', { k: 'u', n: u.length }); toSort(u); } });
@@ -433,7 +438,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     L('hosIn');
     submit('hospital', { pk: 1, base: () => T('relabel'), ...mv(D.hospital, TV.modes.hospital, 1 / cap.basketPkgs), done: () => {
       if (rnd() < HOS.relabelPct / 100) { hosp.relabeled++; pk.relabeled = true; L('hosOut', { k: 'r' }); submitSort(pk); }
-      else { hosp.destroyed++; L('hosOut', { k: 'd' }); finish(); resolve(pk); if (wk()) ret.hospital++; toReturns(1, D.hospRet, TV.modes.hospital, true); }
+      else { hosp.destroyed++; pk.done = true; L('hosOut', { k: 'd' }); finish(); resolve(pk); if (wk()) ret.hospital++; toReturns(1, D.hospRet, TV.modes.hospital, true); }
     } });
   };
   const exception = (pk: Pkg, extraPct = 0): 'noRead' | 'exc' | null => {
@@ -711,6 +716,8 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   ret.shelfAvg = wkS.length ? wkS.reduce((a, s) => a + s.wip.shelf, 0) / wkS.length : shelf;
   if (RT.shelfCapacity > 0 && ret.shelfMax > RT.shelfCapacity) warnings.push({ key: 'w.shelfFull', params: { max: ret.shelfMax, cap: RT.shelfCapacity } });
   const carried = dayFin.slice(7).reduce((a, b) => a + b, 0);
+  // lo que nunca llegó a RC-0 cuenta fuera de CPT, con lo que esperó hasta el final de la simulación: si no, el CPT y el P90 se ven mejor cuanto menos se procesa
+  allPk.forEach(p => { if (!p.done) record(p, p.wi2 >= 0 ? p.wi2 : trucks[p.ti].arr, HORIZON); });
 
   /* ------------------------ resultados ------------------------ */
   const stats = (arr: number[]): TimeStats => {

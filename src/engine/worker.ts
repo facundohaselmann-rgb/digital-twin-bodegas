@@ -3,18 +3,15 @@ import { simulate, type SimOptions } from './simulate';
 import { kpis } from './kpis';
 import type { Warehouse } from '../model/types';
 
-type Msg = { id: number; kind?: 'run'; w: Warehouse; opt: SimOptions } | { id: number; kind: 'batch'; ws: Warehouse[]; n: number };
+type Msg = { id: number; kind?: 'run'; w: Warehouse; opt: SimOptions } | { id?: undefined; kind: 'jobs'; ws: Warehouse[]; jobs: [number, number][] };
 const post = (m: unknown) => (self as unknown as Worker).postMessage(m);
 
 self.onmessage = (e: MessageEvent<Msg>) => {
   const m = e.data;
   try {
-    if (m.kind === 'batch') {
-      // corridas múltiples: misma bodega con semillas consecutivas, sin registro de animación
-      const out = m.ws.map(() => [] as ReturnType<typeof kpis>[]);
-      const total = m.ws.length * m.n;
-      m.ws.forEach((w, i) => { for (let k = 0; k < m.n; k++) { out[i].push(kpis(simulate(w, { seed: w.seed + k, log: false }), w)); post({ id: m.id, progress: (i * m.n + k + 1) / total }); } });
-      post({ id: m.id, batch: out });
+    if (m.kind === 'jobs') {
+      // corridas múltiples: [bodega, k] = bodega i con la semilla seed + k, sin registro de animación
+      for (const [i, k] of m.jobs) { const w = m.ws[i]; post({ i, k, kp: kpis(simulate(w, { seed: w.seed + k, log: false }), w) }); }
       return;
     }
     const t0 = performance.now();

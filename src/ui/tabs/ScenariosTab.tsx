@@ -1,5 +1,6 @@
 import { KPI_KEYS, type KpiKey, type Summary } from '../../engine/kpis';
-import { PROCESSES, type Project } from '../../model/types';
+import { PROCESSES, type Project, type Warehouse } from '../../model/types';
+import { OptimizeCard, SweepCard, type Optimizer } from './Optimize';
 import { nf, pct, t } from '../../i18n';
 
 export type KpiSummaries = Record<KpiKey, Summary>;
@@ -11,6 +12,7 @@ export function fmtKpi(k: KpiKey, v: number, signed = false): string {
   const sg = signed && v > 0 ? '+' : '';
   if (k === 'cptPct' || k === 'util') return sg + nf(v * 100, 1) + (signed ? ' pp' : ' %');
   if (k === 'costPerPkg' || k === 'returnCost') return sg + nf(v, 3);
+  if (k === 'laborCost') return sg + nf(v) + ' USD';
   if (k.startsWith('time')) return sg + nf(v / 60, 1) + ' h';
   if (k === 'busyH' || k === 'otH') return sg + nf(v, 1) + ' h';
   if (k === 'travelKm') return sg + nf(v, 1) + ' km';
@@ -47,9 +49,10 @@ interface Props {
   project: Project;
   onActivate: (id: string) => void; onDuplicate: () => void; onRename: (id: string, name: string) => void; onDelete: (id: string) => void;
   onCompare: () => void; cmp: Comparison | null; progress: number | null; stale: boolean;
+  opt: Optimizer; onAddScenario: (w: Warehouse, name: string) => void;
 }
 
-export function ScenariosTab({ project, onActivate, onDuplicate, onRename, onDelete, onCompare, cmp, progress, stale }: Props) {
+export function ScenariosTab({ project, onActivate, onDuplicate, onRename, onDelete, onCompare, cmp, progress, stale, opt, onAddScenario }: Props) {
   const label = { manual: t('cfg.stManual'), ptl: t('cfg.stPtl'), sorter: t('cfg.stSorter') };
   return (
     <div>
@@ -77,6 +80,8 @@ export function ScenariosTab({ project, onActivate, onDuplicate, onRename, onDel
           <button class="btn pri" disabled={progress != null} onClick={onCompare}>{progress != null ? t('sc.comparing', { p: pct(progress) }) : t('sc.compare')}</button>
         </div>
       </div>
+      <OptimizeCard o={opt} project={project} onAdd={onAddScenario} />
+      <SweepCard o={opt} project={project} />
       {cmp && (
         <div class="card">
           <h2>{t('res.cmp')}</h2>
