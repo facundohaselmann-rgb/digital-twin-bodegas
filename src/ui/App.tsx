@@ -8,7 +8,8 @@ import { ScenariosTab, type Comparison, type KpiSummaries } from './tabs/Scenari
 import { useOptimizer } from './tabs/Optimize';
 import { getLang, nf, setLang, t, type Lang } from '../i18n';
 import type { Project, Warehouse, Warning } from '../model/types';
-import { blankWarehouse, jamaicaWarehouse, modelWarehouse, newProject, uid } from '../model/defaults';
+import { newProject, uid } from '../model/defaults';
+import { StartScreen } from './StartScreen';
 import { normalize } from '../model/normalize';
 import { CANCELLED, runBatch, runSimulation } from '../engine/runner';
 import { KPI_KEYS, kpis, summarize, type Kpis } from '../engine/kpis';
@@ -30,7 +31,7 @@ function warnText(x: Warning): string {
 
 export function App() {
   const [lang, setLangState] = useState<Lang>(getLang());
-  const [init] = useState(() => { const a = loadAutosave(); return { p: a ?? newProject(), dirty: !!a && !isSaved(a) }; });
+  const [init] = useState(() => { const a = loadAutosave(); return { p: a ?? newProject(), dirty: !!a && !isSaved(a), resumable: !!a }; });
   const [project, setProject] = useState<Project>(init.p);
   const [handle, setHandle] = useState<FsHandle | null>(null);
   const [dirty, setDirty] = useState(init.dirty);
@@ -46,6 +47,9 @@ export function App() {
   const [planEdit, setPlanEdit] = useState(false);
   const [toast, setToast] = useState('');
   const [undoN, setUndoN] = useState(0);
+  /** Selector de bodegas: se muestra al abrir MAT y con «Nuevo». */
+  const [start, setStart] = useState(true);
+  const [hasProject, setHasProject] = useState(init.resumable);
   /** Conclusión del reporte editada a mano; null = la automática. Vive acá para no perderse al cambiar de pestaña. */
   const [repText, setRepText] = useState<string | null>(null);
   const optimizer = useOptimizer();
@@ -127,7 +131,7 @@ export function App() {
       say(res.mode === 'fs' ? t('file.savedTo', { name: res.name }) : t('file.downloaded', { name: res.name }));
     } catch (e) { if ((e as Error).name !== 'AbortError') say(String(e)); }
   };
-  const loadProject = (p: Project, h: FsHandle | null) => { setProject(p); setHandle(h); setDirty(false); markSaved(p); resetHistory(); say(t('file.opened', { name: p.name })); };
+  const loadProject = (p: Project, h: FsHandle | null) => { setProject(p); setHandle(h); setDirty(false); markSaved(p); resetHistory(); setStart(false); setHasProject(true); say(t('file.opened', { name: p.name })); };
   const doOpen = async () => {
     if (dirty && !confirm(t('file.confirmNew'))) return;
     if (fsSupported()) {
@@ -135,9 +139,12 @@ export function App() {
       catch (e) { if ((e as Error).name !== 'AbortError') say(t('file.invalid')); }
     } else fileRef.current?.click();
   };
-  const doNew = (kind: 'jamaica' | 'model' | 'blank') => {
+  const doNew = (w: Warehouse) => {
     if (dirty && !confirm(t('file.confirmNew'))) return;
-    setProject(newProject(kind === 'blank' ? blankWarehouse() : kind === 'model' ? modelWarehouse() : jamaicaWarehouse()));
+    setProject(newProject(w));
+    setStart(false);
+    setHasProject(true);
+    setTab('plan');
     setCmp(null);
     setHandle(null);
     setDirty(false);
@@ -191,13 +198,7 @@ export function App() {
             <span class={'dirty ' + (dirty ? 'on' : '')}>{dirty ? '● ' + t('file.unsaved') : '✓ ' + t('file.saved')}</span>
           </div>
           <div class="filebar">
-            <details class="menu">
-              <summary class="btn sm">{t('file.new')} ▾</summary>
-              <div class="menu-list">
-                {([['jamaica', 'file.newJamaica'], ['model', 'file.newModel'], ['blank', 'file.newBlank']] as const).map(([k, l]) =>
-                  <button onClick={e => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; doNew(k); }}>{t(l)}</button>)}
-              </div>
-            </details>
+            <button class="btn sm" onClick={() => setStart(true)}>{t('file.new')}</button>
             <button class="btn sm" onClick={doOpen}>{t('file.open')}</button>
             <button class="btn sm" onClick={() => doSave(true)} title="Ctrl+Shift+S">{t('file.saveAs')}</button>
             <input ref={fileRef} type="file" accept=".dtwin,.json" hidden onChange={async e => {
@@ -254,6 +255,7 @@ export function App() {
           </main>
         </div>
       </div>
+      {start && <StartScreen current={hasProject ? { name: project.warehouse.name, dirty } : null} onPick={doNew} onContinue={() => setStart(false)} onOpen={doOpen} />}
       <div class={'toast ' + (toast ? 'on' : '')} role="status">{toast}</div>
     </WhContext.Provider>
   );

@@ -99,7 +99,7 @@ function jamaicaBase(): Warehouse {
   ];
   return {
     id: uid('w'),
-    name: 'Bodega Jamaica',
+    name: 'Jamaica',
     country: 'Jamaica',
     notes: '',
     seed: 1,
@@ -184,6 +184,61 @@ export function modelWarehouse(): Warehouse {
     returns: defaultReturns(50),
   });
 }
+
+/** Perú: todavía sin datos; arranca como bodega en blanco con el nombre del país. */
+export function peruWarehouse(): Warehouse {
+  const w = blankWarehouse();
+  w.name = 'Perú'; w.country = 'Perú';
+  return w;
+}
+
+/** Modelo chico: sorting manual con PDA, un camión por día y un solo turno de 08:00 a 16:00. Valores supuestos editables. */
+export function manualSmallWarehouse(): Warehouse {
+  const w = jamaicaBase();
+  return withLayout({
+    ...w,
+    id: uid('w'), name: 'Modelo manual chico', country: '', notes: 'Plantilla genérica chica: sorting manual con PDA y un turno.',
+    inbound: [{ id: uid('i'), name: 'Camión 1', days: [...MON_SAT] as Days, arrival: '07:00', packages: 900,
+      mix: { boxes: 70, uld: 10, loose: 20 }, pkgsPerBox: 50, pkgsPerUld: 150, volumeVarPct: 10, timeVarMin: 30 }],
+    groups: [
+      group('Norte', 35, false, 'stageout', '14:30', [['Norte', true]]),
+      group('Sur', 35, false, 'stageout', '15:00', [['Sur', true]]),
+      group('Ciudad', 30, false, 'branch', null, [['Ciudad', true]]),
+    ],
+    routes: { count: 4, windows: [
+      { id: uid('v'), name: 'Mañana', days: [...MON_SAT] as Days, first: '09:00', everyMin: 10 },
+      { id: uid('v'), name: 'Tarde', days: [...MON_SAT] as Days, first: '14:00', everyMin: 10 },
+    ] },
+    capacity: { ...w.capacity, stageOutSlots: 3, stations: { sort: 2, reverify: 1, branch: 1 } },
+    shifts: [{ ...w.shifts[0], id: uid('t'), start: '08:00', end: '16:00', breaks: [{ start: '12:00', minutes: 30 }],
+      staff: staff({ unload: 1, decon: 1, sort: 1, branch: 1, load: 1 }) }],
+    returns: defaultReturns(50),
+  });
+}
+
+/** Modelo grande con sorter automático de 40 bocas y 4 puntos de inducción, sobre la bodega Modelo con 2,5 veces su volumen. */
+export function sorterWarehouse(): Warehouse {
+  const m = modelWarehouse();
+  m.inbound.forEach(t => { t.packages = Math.round(t.packages * 2.5); });
+  const w: Warehouse = {
+    ...m,
+    id: uid('w'), name: 'Modelo con sorter (40 bocas)', notes: 'Plantilla genérica grande: sorter automático de 40 bocas.',
+    sorting: { type: 'sorter', sorter: { ...structuredClone(DEFAULT_SORTER), chutes: 40, inductionPoints: 4, machinePerHour: 6000 } },
+    capacity: { ...m.capacity, stageOutSlots: 8, stations: { sort: 4, reverify: 5, branch: 4 } },
+    shifts: [
+      { ...m.shifts[0], id: uid('t'), staff: staff({ unload: 4, decon: 4, sort: 4, hospital: 1, reverify: 5, branch: 4, load: 4 }) },
+      { ...m.shifts[1], id: uid('t'), staff: staff({ unload: 4, decon: 3, sort: 4, hospital: 1, reverify: 5, branch: 4, load: 4 }) },
+    ],
+  };
+  return withLayout(w);
+}
+
+/** Bodegas reales por país (el nombre de la bodega es el del país) y modelos de referencia del selector de inicio. */
+export const COUNTRIES: { code: string; name: string; warehouses: (() => Warehouse)[] }[] = [
+  { code: 'JM', name: 'Jamaica', warehouses: [jamaicaWarehouse] },
+  { code: 'PE', name: 'Perú', warehouses: [peruWarehouse] },
+];
+export const MODELS: (() => Warehouse)[] = [modelWarehouse, manualSmallWarehouse, sorterWarehouse];
 
 /** Siempre 3 escenarios: base, +20 % de volumen y otro tipo de sorting. */
 export function defaultScenarios(w: Warehouse): Scenario[] {

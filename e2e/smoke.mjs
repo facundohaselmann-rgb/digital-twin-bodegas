@@ -16,9 +16,25 @@ pg.on('worker', () => workers++);
 pg.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errs.push('CONSOLE ' + m.text()); });
 await pg.goto(file);
 await pg.waitForSelector('#plan g#fx', { state: 'attached', timeout: 15000 });
+const shot = async n => { if (out) await pg.screenshot({ path: path.join(out, n), fullPage: true }); };
+// selector de bodegas al abrir: 3 opciones, 3 modelos, países con bandera y abrir Jamaica
+await pg.waitForSelector('.start', { timeout: 5000 });
+const opts = await pg.locator('.st-card').count();
+await pg.click('.st-card:nth-child(2)');
+const models = await pg.locator('.st-wh b').allTextContents();
+await pg.click('.st-back');
+await pg.click('.st-card:nth-child(1)');
+const countries = await pg.locator('.st-country b').allTextContents();
+const flagsOk = await pg.evaluate(() => [...document.querySelectorAll('.st-country img')].every(i => i.complete && i.naturalWidth > 0));
+await pg.click('.st-country:has-text("Jamaica")');
+const whs = await pg.locator('.st-wh b').allTextContents();
+await shot('selector.png');
+await pg.click('.st-wh .btn.pri');
+await pg.waitForSelector('.start', { state: 'detached', timeout: 5000 });
+console.log('selector:', opts, 'opciones · modelos', models.join(' / '), '· países', countries.join(' / '), '· banderas', flagsOk ? 'ok' : 'NO', '· bodegas', whs.join(' / '));
+if (opts !== 3 || models.length !== 3 || countries.join() !== 'Jamaica,Perú' || !flagsOk || whs.join() !== 'Jamaica') errs.push('el selector de bodegas no muestra lo esperado');
 const info = await pg.evaluate(() => document.querySelector('.runinfo')?.textContent);
 console.log('runinfo:', info);
-const shot = async n => { if (out) await pg.screenshot({ path: path.join(out, n), fullPage: true }); };
 // saltar al martes 10:00 y reproducir un momento
 await pg.click('.daybar button:nth-child(2)');
 await pg.waitForTimeout(300);
@@ -144,6 +160,15 @@ await pg.waitForSelector('#plan image.p-bgimg', { state: 'attached', timeout: 10
 await shot('plan_bg.png');
 const worker = await pg.evaluate(() => typeof Worker);
 console.log('Worker:', worker);
+// Nuevo abre el selector: Continuar vuelve al proyecto; elegir Perú (con cambios sin guardar pide confirmar)
+await pg.click('.sidebar .filebar button:first-child'); await pg.waitForSelector('.start');
+const resume = await pg.locator('.st-resume b').textContent();
+await pg.click('.st-resume .btn'); await pg.waitForSelector('.start', { state: 'detached' });
+await pg.click('.sidebar .filebar button:first-child'); await pg.click('.st-card:nth-child(1)'); await pg.click('.st-country:has-text("Perú")'); await pg.click('.st-wh .btn.pri');
+await pg.waitForSelector('.start', { state: 'detached' });
+const projName = await pg.locator('.sidebar .proj b').textContent();
+console.log('nuevo:', resume, '→ continuar · abrir Perú →', projName);
+if (projName !== 'Perú') errs.push('no se abrió la bodega de Perú desde el selector');
 console.log('workers creados:', workers);
 if (workers < 4) errs.push('las simulaciones no corren en workers (el worker no carga)');
 console.log('ERRORS:', errs.length ? errs : 'ninguno');
