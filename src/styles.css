@@ -131,8 +131,13 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:8px;
 .stage>.planwrap{flex:1;display:flex;align-items:center}
 #plan{width:100%;height:auto;display:block}
 @media (max-width:760px){#plan{min-width:880px}}
-.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--text-2);margin-top:8px}
+.legend{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--text-2);margin-top:8px}
+.legend .row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.legend .lh{font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--text);width:78px}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.legend svg{vertical-align:-4px;margin-right:5px}
+.idle{display:flex;align-items:baseline;justify-content:space-between;gap:8px;background:var(--surface-2);border-radius:8px;padding:7px 10px;margin:0 0 10px;font-size:13px}
+.idle b{font-size:18px;font-variant-numeric:tabular-nums}
 .kv{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;font-size:12.5px;gap:8px}
 .kv b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pbar{height:5px;background:var(--line-2);border-radius:3px;margin:2px 0 6px;overflow:hidden}
@@ -141,7 +146,7 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:8px;
 .role .top{display:flex;justify-content:space-between;gap:6px}
 .role .top span{color:var(--text-2)}
 .role .top b{font-variant-numeric:tabular-nums;font-weight:600}
-.role .pbar>i{background:var(--orange)}
+.role .pbar>i{background:var(--shady)}
 
 
 /* plano svg */
@@ -175,9 +180,10 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:8px;
 .p-slot.on{fill:var(--orange);stroke:var(--orange-d)}
 .p-slot.on.dir{fill:var(--green);stroke:var(--green-d)}
 .p-ovf{font-size:9.5px;fill:var(--bad);font-weight:700}
-.w-dot{stroke:var(--green-d);stroke-width:1.2;fill:var(--surface)}
-.w-dot.busy{fill:var(--orange);stroke:var(--orange-d)}
-.w-dot.off{display:none}
+.w-badge rect{fill:var(--shady)}
+.w-badge .ico{fill:#fff}
+.w-badge text{font-size:9.5px;font-weight:700;fill:#fff;font-variant-numeric:tabular-nums}
+.w-badge.zero{opacity:.3}
 .tk rect.b{fill:var(--surface);stroke:var(--muted);stroke-dasharray:4 3;stroke-width:1.2}
 .tk.here rect.b{fill:var(--orange-l);stroke:var(--orange);stroke-dasharray:none;stroke-width:1.6}
 .tk.gone{opacity:.55}
@@ -237,6 +243,12 @@ td.n,th.n{text-align:right}
 .ubar .t i{display:block;height:100%;border-radius:4px;background:var(--green)}
 .ubar .t i.hi{background:var(--orange)}
 .ubar span{width:38px;text-align:right}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:2px 0 12px}
+.seg button{border:0;border-left:1px solid var(--line);background:var(--surface);padding:6px 14px;font-size:12.5px;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--shady);color:#fff;font-weight:700}
+.reads{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.read{background:var(--surface-2);border-left:4px solid var(--muted);padding:7px 12px;border-radius:6px;font-size:13px}
 .chart{position:relative}
 .chart svg{width:100%;height:auto;display:block;overflow:visible}
 .chart .ax{font-size:10.5px;fill:var(--muted)}

@@ -49,10 +49,24 @@ let day = '';
 for (let i = 0; i < 10 && !/^(Mar|Tue)/.test(day); i++) { await pg.click('.ticks button:nth-child(2)'); await pg.waitForTimeout(300); day = await pg.locator('.pb-time .clock').textContent(); }
 if (!/^(Mar|Tue)/.test(day)) errs.push('el día del deslizador no llevó al martes: ' + day);
 await pg.click('.livebtn'); await pg.waitForSelector('.float.live');
+// personal: un distintivo «trabajando / en la zona» por proceso (sin puntos) y cuántos están ociosos
+const badges = await pg.evaluate(() => [...document.querySelectorAll('#plan .w-badge text')].map(e => e.textContent));
+const idleTxt = await pg.locator('.float.live .idle').textContent();
+console.log('distintivos:', badges.join(' '), '·', idleTxt);
+if (badges.length < 6 || !badges.every(x => /^\d+\/\d+$/.test(x)) || await pg.locator('#plan .w-dot').count()) errs.push('el personal debería verse como distintivos por zona');
+if (!/\d+ de \d+ en turno/.test(idleTxt)) errs.push('falta la línea de ociosos en Personal ahora');
 await shot('plan.png');
 await pg.click('.livebtn');
 await pg.click('.pb-play .btn.pri'); await pg.waitForTimeout(1200); await pg.click('.pb-play .btn.pri');
 await pg.click('nav button:nth-child(2)'); await pg.waitForTimeout(400); await shot('results.png');
+// horas trabajadas por puesto: el total del turno coincide con las horas ocupadas de la tabla por turno
+const ph = pg.locator('.card:has(h2:text-is("Horas trabajadas por puesto"))');
+const phRows = await ph.locator('tbody tr').count();
+await ph.locator('.seg button:nth-child(2)').click();
+const phDay = await ph.locator('tfoot th.n').textContent();
+const shiftBusy = await pg.locator('.card:has(h2:text-is("Por turno")) table').first().locator('tbody tr:first-child td:nth-child(4)').textContent();
+console.log('horas por puesto:', phRows, 'puestos · turno día', phDay, '· tabla por turno', shiftBusy, 'h');
+if (phRows !== 8 || phDay !== shiftBusy + ' h') errs.push('las horas por puesto no cuadran con la tabla por turno');
 await pg.click('nav button:nth-child(4)'); await pg.waitForTimeout(300);
 const sections = await pg.locator('.subnav button').count();
 if (sections !== 9) errs.push('Configuración debería tener 9 secciones: ' + sections);

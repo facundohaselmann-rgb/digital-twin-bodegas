@@ -248,6 +248,8 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
         <div class="card">
           <h2>{t('live.workers')}</h2>
           <div class="sub">{t('live.workersSub')}</div>
+          {smp && (() => { const on = PROCESSES.reduce((a, p) => a + smp.duty[p], 0), busy = PROCESSES.reduce((a, p) => a + smp.busy[p], 0);
+            return <div class="idle"><span>{t('live.idle')}</span><span><b>{on - busy}</b> {t('live.idleOf', { n: on })}</span></div>; })()}
           {S && PROCESSES.map(p => (
             <div class="role"><div class="top"><span>{t('p.' + p)}</span><b>{smp?.busy[p] ?? 0} / {smp?.duty[p] ?? 0}</b></div>
               <div class="pbar"><i style={{ width: `${smp?.duty[p] ? (smp.busy[p] / smp.duty[p]) * 100 : 0}%` }} /></div></div>
@@ -256,10 +258,19 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
       </div>}
     </div>
     <div class="legend">
-      <span><i style={{ background: 'var(--orange)' }} />{t('plan.legendRv')}</span>
-      <span><i style={{ background: 'var(--green)' }} />{t('plan.legendDir')}</span>
-      <span><i style={{ border: '1.5px dashed var(--muted)' }} />{t('plan.legendClosed')}</span>
-      <span class="hint">{t('plan.clickZone')}</span>
+      <div class="row">
+        <span class="lh">{t('plan.legendPkg')}</span>
+        <span><i style={{ background: 'var(--orange)' }} />{t('plan.legendRv')}</span>
+        <span><i style={{ background: 'var(--green)' }} />{t('plan.legendDir')}</span>
+        <span><i style={{ background: '#c9a26b' }} />{t('plan.legendBox')}</span>
+        <span><i style={{ background: '#7b8086' }} />{t('plan.ulds')}</span>
+        <span><i style={{ border: '1.5px dashed var(--muted)' }} />{t('plan.legendClosed')}</span>
+      </div>
+      <div class="row">
+        <span class="lh">{t('plan.legendStaff')}</span>
+        <span><svg width="36" height="15" viewBox="0 0 36 15" aria-hidden="true"><rect width="36" height="15" rx="7.5" fill="var(--shady)" /><circle cx="8.2" cy="5" r="2.3" fill="#fff" /><path d="M4.5 12.6v-1a3.7 3.7 0 0 1 7.4 0v1z" fill="#fff" /><text x="14.6" y="11" font-size="9.5" font-weight="700" fill="#fff">3/4</text></svg>{t('plan.legendBadge')}</span>
+        <span class="hint">{t('plan.clickZone')}</span>
+      </div>
     </div>
     </>
   );
