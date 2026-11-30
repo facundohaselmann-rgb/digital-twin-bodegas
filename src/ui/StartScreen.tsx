@@ -5,11 +5,18 @@ import { blankWarehouse, COUNTRIES, MODELS } from '../model/defaults';
 import type { Warehouse } from '../model/types';
 import { nf, t } from '../i18n';
 import logoWhite from '../assets/mailamericas-logo-white.svg';
+import ar from '../assets/flags/ar.svg';
+import co from '../assets/flags/co.svg';
+import cr from '../assets/flags/cr.svg';
+import sv from '../assets/flags/sv.svg';
 import jm from '../assets/flags/jm.svg';
 import pe from '../assets/flags/pe.svg';
+import dom from '../assets/flags/do.svg';
 
 /** Banderas de flag-icons (MIT, ver assets/flags/LICENSE-flag-icons). */
-const FLAGS: Record<string, string> = { JM: jm, PE: pe };
+const FLAGS: Record<string, string> = { AR: ar, CO: co, CR: cr, SV: sv, JM: jm, PE: pe, DO: dom };
+/** Para buscar sin importar mayúsculas ni tildes: «peru» encuentra «Perú». */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 type Step = 'home' | 'countries' | 'country' | 'models';
 
 interface Props {
@@ -21,6 +28,8 @@ interface Props {
 export function StartScreen({ current, onPick, onContinue, onOpen }: Props) {
   const [step, setStep] = useState<Step>('home');
   const [code, setCode] = useState('');
+  const [q, setQ] = useState('');
+  const found = COUNTRIES.filter(c => plain(c.name).includes(plain(q.trim())));
   const country = COUNTRIES.find(c => c.code === code);
   const at = step === 'home' ? 1 : step === 'country' ? 3 : 2;
   const back = (to: Step, label: string) => <button class="st-back" onClick={() => setStep(to)}>← {label}</button>;
@@ -67,14 +76,19 @@ export function StartScreen({ current, onPick, onContinue, onOpen }: Props) {
 
         {step === 'countries' && <>
           {back('home', t('st.back'))}
-          <h1>{t('st.pickCountry')}</h1>
-          <p class="st-lead">{t('st.pickCountryTxt')}</p>
+          <div class="st-titlebar">
+            <div><h1>{t('st.pickCountry')}</h1><p class="st-lead">{t('st.pickCountryTxt')}</p></div>
+            <label class="fld st-search"><span>{t('st.search')}</span><input type="search" value={q} onInput={e => setQ(e.currentTarget.value)} /></label>
+          </div>
           <div class="st-countries">
-            {COUNTRIES.map(c => (
-              <button class="st-country" onClick={() => { setCode(c.code); setStep('country'); }}>
-                <img src={FLAGS[c.code]} alt="" /><span><b>{c.name}</b><small>{t(c.warehouses.length === 1 ? 'st.oneWh' : 'st.nWh', { n: c.warehouses.length })}</small></span>
-              </button>
-            ))}
+            {found.map(c => c.warehouses.length
+              ? <button class="st-country" onClick={() => { setCode(c.code); setStep('country'); }}>
+                  <img src={FLAGS[c.code]} alt="" /><span><b>{c.name}</b><small>{t(c.warehouses.length === 1 ? 'st.oneWh' : 'st.nWh', { n: c.warehouses.length })}</small></span>
+                </button>
+              : <button class="st-country soon" disabled>
+                  <img src={FLAGS[c.code]} alt="" /><span><b>{c.name}</b><small>{t('st.soon')}</small></span>
+                </button>)}
+            {!found.length && <p class="hint">{t('st.noMatch')}</p>}
           </div>
         </>}
 

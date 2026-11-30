@@ -34,20 +34,30 @@ export const DEFAULT_TIMES: Record<TimeKey, Tri> = {
 };
 
 /** Costos fijos de catálogo (USD por mes, supuestos editables). Los de sorter y PTL cuentan solo si la bodega los usa. */
-export function defaultFixedCosts(): FixedCost[] {
+/** Costos fijos de catálogo por tamaño de bodega (USD por mes): pequeña con sorting manual, mediana con Pick to Light y grande con sorter.
+    El leasing de PTL y de sorter cuenta solo si la bodega usa ese sorting. Supuestos editables. */
+const FIXED_BY_SIZE = {
+  //                rent   energía seguridad limpieza PDAs [n]  carros  PTL    sorter  sistemas seguros supervisión
+  small:  { rent: 3500,  utilities: 700,  security: 1500, cleaning: 400,  pdas: 4,  carts: 100, ptl: 800,  sorter: 4000, it: 300,  insurance: 200, overhead: 1500 },
+  medium: { rent: 8000,  utilities: 1500, security: 2500, cleaning: 800,  pdas: 10, carts: 200, ptl: 1200, sorter: 6000, it: 500,  insurance: 400, overhead: 3000 },
+  large:  { rent: 16000, utilities: 3500, security: 4000, cleaning: 1600, pdas: 30, carts: 500, ptl: 2500, sorter: 9000, it: 1000, insurance: 900, overhead: 6000 },
+};
+export type WarehouseSize = keyof typeof FIXED_BY_SIZE;
+export function defaultFixedCosts(size: WarehouseSize = 'medium'): FixedCost[] {
+  const v = FIXED_BY_SIZE[size];
   const c = (category: FixedCost['category'], name: string, usdMonth: number, sorting: FixedCost['sorting'] = ''): FixedCost => ({ id: uid('c'), category, name, usdMonth, sorting });
   return [
-    c('rent', 'Alquiler del depósito', 8000),
-    c('utilities', 'Energía, agua e internet', 1500),
-    c('security', 'Seguridad y vigilancia', 2500),
-    c('cleaning', 'Limpieza y mantenimiento edilicio', 800),
-    c('equipment', 'PDAs (10 × 25 USD)', 250),
-    c('equipment', 'Transpaletas y carros', 200),
-    c('equipment', 'Pick to Light (leasing + mantenimiento)', 1200, 'ptl'),
-    c('equipment', 'Sorter automático (leasing + mantenimiento)', 6000, 'sorter'),
-    c('it', 'Sistemas y licencias (WMS, Tracking)', 500),
-    c('insurance', 'Seguros', 400),
-    c('overhead', 'Supervisión y administración', 3000),
+    c('rent', 'Alquiler del depósito', v.rent),
+    c('utilities', 'Energía, agua e internet', v.utilities),
+    c('security', 'Seguridad y vigilancia', v.security),
+    c('cleaning', 'Limpieza y mantenimiento edilicio', v.cleaning),
+    c('equipment', `PDAs (${v.pdas} × 25 USD)`, v.pdas * 25),
+    c('equipment', 'Transpaletas y carros', v.carts),
+    c('equipment', 'Pick to Light (leasing + mantenimiento)', v.ptl, 'ptl'),
+    c('equipment', 'Sorter automático (leasing + mantenimiento)', v.sorter, 'sorter'),
+    c('it', 'Sistemas y licencias (WMS, Tracking)', v.it),
+    c('insurance', 'Seguros', v.insurance),
+    c('overhead', 'Supervisión y administración', v.overhead),
   ];
 }
 export const DEFAULT_DISCREPANCIES: Discrepancies = { customsPct: 0.3, missortPct: { manual: 1, ptl: 0.3, sorter: 0.1 }, postmanPct: 0.5, postmanFoundPct: 50 };
@@ -185,13 +195,6 @@ export function modelWarehouse(): Warehouse {
   });
 }
 
-/** Perú: todavía sin datos; arranca como bodega en blanco con el nombre del país. */
-export function peruWarehouse(): Warehouse {
-  const w = blankWarehouse();
-  w.name = 'Perú'; w.country = 'Perú';
-  return w;
-}
-
 /** Modelo chico: sorting manual con PDA, un camión por día y un solo turno de 08:00 a 16:00. Valores supuestos editables. */
 export function manualSmallWarehouse(): Warehouse {
   const w = jamaicaBase();
@@ -212,6 +215,7 @@ export function manualSmallWarehouse(): Warehouse {
     capacity: { ...w.capacity, stageOutSlots: 3, stations: { sort: 2, reverify: 1, branch: 1 } },
     shifts: [{ ...w.shifts[0], id: uid('t'), start: '08:00', end: '16:00', breaks: [{ start: '12:00', minutes: 30 }],
       staff: staff({ unload: 1, decon: 1, sort: 1, branch: 1, load: 1 }) }],
+    costs: { ...w.costs, fixed: defaultFixedCosts('small') },
     returns: defaultReturns(50),
   });
 }
@@ -224,6 +228,7 @@ export function sorterWarehouse(): Warehouse {
     ...m,
     id: uid('w'), name: 'Modelo con sorter (40 bocas)', notes: 'Plantilla genérica grande: sorter automático de 40 bocas.',
     sorting: { type: 'sorter', sorter: { ...structuredClone(DEFAULT_SORTER), chutes: 40, inductionPoints: 4, machinePerHour: 6000 } },
+    costs: { ...m.costs, fixed: defaultFixedCosts('large') },
     capacity: { ...m.capacity, stageOutSlots: 8, stations: { sort: 4, reverify: 5, branch: 4 } },
     shifts: [
       { ...m.shifts[0], id: uid('t'), staff: staff({ unload: 4, decon: 4, sort: 4, hospital: 1, reverify: 5, branch: 4, load: 4 }) },
@@ -233,10 +238,16 @@ export function sorterWarehouse(): Warehouse {
   return withLayout(w);
 }
 
-/** Bodegas reales por país (el nombre de la bodega es el del país) y modelos de referencia del selector de inicio. */
+/** Bodegas reales por país (el nombre de la bodega es el del país) y modelos de referencia del selector de inicio.
+    Un país sin bodegas se muestra como «Próximamente». */
 export const COUNTRIES: { code: string; name: string; warehouses: (() => Warehouse)[] }[] = [
+  { code: 'AR', name: 'Argentina', warehouses: [] },
+  { code: 'CO', name: 'Colombia', warehouses: [] },
+  { code: 'CR', name: 'Costa Rica', warehouses: [] },
+  { code: 'SV', name: 'El Salvador', warehouses: [] },
   { code: 'JM', name: 'Jamaica', warehouses: [jamaicaWarehouse] },
-  { code: 'PE', name: 'Perú', warehouses: [peruWarehouse] },
+  { code: 'PE', name: 'Perú', warehouses: [] },
+  { code: 'DO', name: 'República Dominicana', warehouses: [] },
 ];
 export const MODELS: (() => Warehouse)[] = [modelWarehouse, manualSmallWarehouse, sorterWarehouse];
 

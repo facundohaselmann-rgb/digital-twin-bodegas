@@ -4,9 +4,17 @@ import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 
 describe('catálogo del selector de bodegas', () => {
-  it('Jamaica y Perú, cada bodega con el nombre de su país', () => {
-    expect(COUNTRIES.map(c => c.name)).toEqual(['Jamaica', 'Perú']);
+  it('7 países; solo Jamaica tiene datos (el resto, «Próximamente»), con el nombre del país', () => {
+    expect(COUNTRIES.map(c => c.name)).toEqual(['Argentina', 'Colombia', 'Costa Rica', 'El Salvador', 'Jamaica', 'Perú', 'República Dominicana']);
+    expect(COUNTRIES.filter(c => c.warehouses.length).map(c => c.code)).toEqual(['JM']);
     COUNTRIES.forEach(c => c.warehouses.forEach(f => { const w = f(); expect([w.name, w.country]).toEqual([c.name, c.name]); }));
+  });
+
+  it('costos fijos de catálogo por tamaño: manual chico < Modelo (PTL) < sorter', () => {
+    const fixed = (w: ReturnType<typeof MODELS[number]>) => w.costs.fixed.filter(f => !f.sorting || f.sorting === w.sorting.type).reduce((a, f) => a + f.usdMonth, 0);
+    const [ptl, chico, sorter] = MODELS.map(f => fixed(f()));
+    expect(chico).toBeLessThan(ptl);
+    expect(ptl).toBeLessThan(sorter);
   });
 
   it('modelos: Pick to Light, manual chico de un turno y sorter de 40 bocas', () => {
