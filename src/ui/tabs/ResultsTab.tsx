@@ -1,5 +1,6 @@
+import { useState } from 'preact/hooks';
 import type { CptStat, SimResult } from '../../engine/simulate';
-import { COST_CATEGORIES, PROCESSES, type Warehouse } from '../../model/types';
+import { COST_CATEGORIES, PROCESSES, type ProcessKey, type Warehouse } from '../../model/types';
 import { computeCost } from '../../engine/kpis';
 import { CompareTable, KpiTable, fmtKpi, type Comparison, type KpiSummaries } from './ScenariosTab';
 import { fmtDur, fmtHM } from '../../model/time';
@@ -14,6 +15,35 @@ const hours = (x: number) => (isFinite(x) ? `${nf(x / 60, 1)} h` : '—');
 
 function UBar({ u }: { u: number }) {
   return <div class="ubar"><div class="t"><i class={u > 0.85 ? 'hi' : ''} style={{ width: `${Math.min(100, u * 100)}%` }} /></div><span>{pct(u)}</span></div>;
+}
+/** Horas que necesitó cada puesto (sin importar quién las hizo), por turno o en total, de mayor a menor. */
+function PostHours({ r }: { r: SimResult }) {
+  const [si, setSi] = useState(-1); // -1: todos los turnos
+  const min = (p: ProcessKey) => (si < 0 ? r.shifts.reduce((a, s) => a + s.procMin[p], 0) : r.shifts[si]?.procMin[p] ?? 0);
+  const rows = PROCESSES.map(p => ({ p, m: min(p) })).sort((a, b) => b.m - a.m);
+  const tot = rows.reduce((a, x) => a + x.m, 0);
+  const small = rows.filter(x => x.m > 0 && x.m / tot < 0.05);
+  const list = (ps: ProcessKey[]) => new Intl.ListFormat(getLang(), { type: 'conjunction' }).format(ps.map(p => t('p.' + p)));
+  const share = (m: number) => nf((m / tot) * 100, 0);
+  return (
+    <div class="card mb"><h2>{t('ph.title')}</h2><div class="sub">{t('ph.sub')}</div>
+      {r.shifts.length > 1 && <div class="seg" role="group" aria-label={t('res.shift')}>
+        {[-1, ...r.shifts.map((_, i) => i)].map(i => <button class={si === i ? 'on' : ''} aria-pressed={si === i} onClick={() => setSi(i)}>{i < 0 ? t('ph.all') : r.shifts[i].name}</button>)}
+      </div>}
+      {tot > 0 ? <>
+        <div class="reads">
+          <div class="read"><b>{t('p.' + rows[0].p)}</b> {t('ph.top', { pct: share(rows[0].m) })}</div>
+          {small.length > 0 && <div class="read"><b>{list(small.map(x => x.p))}</b> {t(small.length === 1 ? 'ph.smallOne' : 'ph.smallMany', { pct: share(small.reduce((a, x) => a + x.m, 0)) })}</div>}
+        </div>
+        <div class="tblwrap"><table>
+          <thead><tr><th>{t('ph.post')}</th><th class="n">{t('ph.hours')}</th><th>{t('ph.share')}</th></tr></thead>
+          <tbody>{rows.map(x => <tr><td>{t('p.' + x.p)}</td><td class="n">{hrs(x.m)} h</td>
+            <td><div class="ubar"><div class="t"><i style={{ width: `${(x.m / tot) * 100}%` }} /></div><span>{share(x.m)} %</span></div></td></tr>)}</tbody>
+          <tfoot><tr><th>{t('total')}</th><th class="n">{hrs(tot)} h</th><th /></tr></tfoot>
+        </table></div>
+      </> : <p class="hint">{t('ph.none')}</p>}
+    </div>
+  );
 }
 const CptCells = ({ c }: { c: CptStat }) => (
   <><td class="n">{nf(c.n)}</td><td class="n"><b>{pct(c.pct)}</b></td><td class={'n ' + (c.late ? 'ko' : '')}>{nf(c.late)}</td><td class="n">{c.noCpt ? nf(c.noCpt) : '—'}</td><td class="n">{fmtDur(c.delayMean)}</td><td class="n">{fmtDur(c.delayP90)}</td></>
@@ -133,6 +163,7 @@ export function ResultsTab({ w, r, rep, cmp, onReport }: { w: Warehouse; r: SimR
           <tbody>{r.processes.map(p => <tr><td>{t('p.' + p.key)}</td><td class="n">{nf(p.jobs)}</td><td class="n">{hrs(p.busyMin)}</td><td class="n">{fmtDur(p.waitAvg)}</td><td class="n">{nf(p.maxQueuePkgs)}</td></tr>)}</tbody>
         </table></div>
       </div>
+      <PostHours r={r} />
 
       {r.sorter && (
         <div class="card mb"><h2>{t('res.sorter')}</h2>
@@ -200,6 +231,10 @@ function exportCSV(w: Warehouse, r: SimResult): void {
   rows.push('');
   line(t('res.process'), t('res.jobs'), t('res.busyH'), t('res.wait') + ' (min)', t('res.maxQ'));
   r.processes.forEach(p => line(t('p.' + p.key), p.jobs, h(p.busyMin), p.waitAvg, p.maxQueuePkgs));
+  rows.push('');
+  const allMin = r.shifts.reduce((a, s) => a + s.busyMin, 0);
+  line(t('ph.title'), ...r.shifts.map(s => s.name + ' (h)'), t('total') + ' (h)', t('ph.share'));
+  PROCESSES.forEach(p => { const m = r.shifts.reduce((a, s) => a + s.procMin[p], 0); line(t('p.' + p), ...r.shifts.map(s => h(s.procMin[p])), h(m), allMin ? (m / allMin) * 100 : 0); });
   rows.push('');
   line(t('res.kpiHospital'), r.hospital.in, r.hospital.relabeled, r.hospital.destroyed);
   rows.push('');

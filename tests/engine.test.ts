@@ -61,6 +61,12 @@ describe('simulación semanal — plantilla Jamaica', () => {
     expect(r2.endT).toBe(r.endT);
   });
 
+  it('horas por proceso y turno: suman las del turno y, entre turnos, las de cada proceso', () => {
+    r.shifts.forEach(s => expect(Object.values(s.procMin).reduce((a, b) => a + b, 0)).toBeCloseTo(s.busyMin, 6));
+    r.processes.forEach(p => expect(r.shifts.reduce((a, s) => a + s.procMin[p.key], 0)).toBeCloseTo(p.busyMin, 6));
+    expect(r.shifts.every(s => s.procMin.sort > 0)).toBe(true);
+  });
+
   it('utilización entre 0 y 100 %', () => {
     r.shifts.forEach(s => { expect(s.util).toBeGreaterThanOrEqual(0); expect(s.util).toBeLessThanOrEqual(1.01); });
   });

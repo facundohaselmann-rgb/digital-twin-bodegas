@@ -18,7 +18,8 @@ export type LogEv = { t: number; e: string; [k: string]: number | string | Recor
 export interface Wip { unload: number; decon: number; sort: number; hospital: number; baskets: number; reverify: number; branch: number; stage: number; routes: number; shelf: number }
 export interface Sample { t: number; busy: Record<ProcessKey, number>; duty: Record<ProcessKey, number>; wip: Wip }
 export interface ProcessStat { key: ProcessKey; jobs: number; busyMin: number; waitAvg: number; maxQueuePkgs: number }
-export interface ShiftStat { shiftId: string; name: string; night: boolean; workers: number; paidMin: number; busyMin: number; otMin: number; util: number; changes: number; changeMin: number }
+/** procMin: minutos trabajados por la gente del turno en cada proceso (primera semana); suman busyMin. */
+export interface ShiftStat { shiftId: string; name: string; night: boolean; workers: number; paidMin: number; busyMin: number; otMin: number; util: number; changes: number; changeMin: number; procMin: Record<ProcessKey, number> }
 export interface DayStat { day: number; arrived: number; rc0: number; finished: number; paidMin: number; busyMin: number; otMin: number; lastActivity: number | null }
 export interface OutboundStat { gi: number; group: string; day: number; arrival: number; scheduled: number; departure: number; units: number; pkgs: number; m3: number; kg: number; late: number; leftPkgs: number }
 export interface PickupStat { route: number; day: number; time: number; pkgs: number }
@@ -119,6 +120,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     pools[p] = { key: p, q: new Deque<Job>(), free: new Deque<Job>(), qPk: 0, idle: [], stations: st, stBusy: 0, busy: 0, duty: 0, incoming: 0, busyW1: 0, jobs: 0, waitSum: 0, maxQPk: 0 };
   });
   const workers: Worker[] = [];
+  const procMin = W.shifts.map(() => Object.fromEntries(PROCESSES.map(p => [p, 0])) as Record<ProcessKey, number>);
   const shiftWorkers: Worker[][] = W.shifts.map((s, si) => {
     const arr: Worker[] = [];
     PROCESSES.forEach(p => { for (let i = 0; i < s.staff[p]; i++) arr.push({ shift: si, home: p, proc: p, state: 0, inWin: false, brk: false, ot: false, otStart: 0, otEnd: 0, prod: s.productivityPct / 100, otMin: 0, busyW1: 0, changes: 0, changeMin: 0, idleSince: 0 }); });
@@ -230,7 +232,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
       j.start?.();
       at(now + d, () => {
         if (!j.free) P.stBusy--;
-        if (startDay < 7) { P.busyW1 += d; w.busyW1 += d; travel.min += (j.tr ?? 0) / w.prod; travel.m += j.m ?? 0; if (j.cust) ret.custMin += d; }
+        if (startDay < 7) { P.busyW1 += d; w.busyW1 += d; procMin[w.shift][p] += d; travel.min += (j.tr ?? 0) / w.prod; travel.m += j.m ?? 0; if (j.cust) ret.custMin += d; }
         dayBusy[startDay] += d;
         dayLast[startDay] = Math.max(dayLast[startDay] ?? 0, now);
         j.done();
@@ -738,7 +740,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   const shifts: ShiftStat[] = W.shifts.map((s, si) => {
     const ws = shiftWorkers[si], ot = ws.reduce((a, w) => a + w.otMin, 0), pm = paid.shift[si] + ot, busy = ws.reduce((a, w) => a + w.busyW1, 0);
     return { shiftId: s.id, name: s.name, night: s.night, workers: ws.length, paidMin: pm, busyMin: busy, otMin: ot, util: pm > 0 ? busy / pm : 0,
-      changes: ws.reduce((a, w) => a + w.changes, 0), changeMin: ws.reduce((a, w) => a + w.changeMin, 0) };
+      changes: ws.reduce((a, w) => a + w.changes, 0), changeMin: ws.reduce((a, w) => a + w.changeMin, 0), procMin: procMin[si] };
   });
   const arrivedDay = new Array(7).fill(0);
   trucks.forEach(t => (arrivedDay[t.day] += t.total));

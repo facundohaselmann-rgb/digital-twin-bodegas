@@ -1,7 +1,7 @@
 /* Plano 2D animado: se dibuja en SVG a partir del layout (metros) y se
    anima reproduciendo el log de eventos de la simulación. */
 import type { LogEv, Sample, SimResult } from '../engine/simulate';
-import { PROCESSES, type Layout, type PlanBackground, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
+import { type Layout, type PlanBackground, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
 import { autoLayout } from '../model/layout';
 import { DAY, fmtHM, hm } from '../model/time';
 import { nf, t } from '../i18n';
@@ -75,7 +75,8 @@ export interface Geo {
   lane: Record<number, { cx: number; cy: number }>;
   door: Record<number, { cx: number; cy: number }>;
   route: Box[];
-  dots: Record<ProcessKey, number>;
+  /** Distintivo de personal de cada proceso: «trabajando / en la zona»; `right`: anclado por su borde derecho. */
+  staff: { k: ProcessKey; x: number; y: number; right: boolean }[];
   sortC: [number, number]; rvC: [number, number]; brC: [number, number];
 }
 
@@ -107,24 +108,25 @@ export function backgroundSvg(bg: PlanBackground | null | undefined): string {
     : `<path class="p-cad" d="${esc(bg.data)}" transform="scale(${k})"/>`;
 }
 
+/** Ancho del distintivo de personal según su texto (figura + «3/4»). */
+const badgeW = (txt: string): number => 19 + txt.length * 5.4;
+
 export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground | null): Geo {
   const L = viewLayout(w), gs = w.groups, so: number[] = [], br: number[] = [];
   gs.forEach((g, i) => (g.dest === 'branch' ? br : so).push(i));
-  const G: Geo = { so, br, bk: {}, lane: {}, door: {}, route: [], dots: {} as Record<ProcessKey, number>, sortC: [0, 0], rvC: [0, 0], brC: [0, 0] };
+  const G: Geo = { so, br, bk: {}, lane: {}, door: {}, route: [], staff: [], sortC: [0, 0], rvC: [0, 0], brC: [0, 0] };
   const vb = planBox(L);
   svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   const Z = (kind: ZoneKind, ref = ''): Zone | undefined => L.zones.find(z => z.kind === kind && z.ref === ref);
   // se dibuja 1 unidad hacia adentro para que dos zonas que se tocan se vean separadas
   const R = (z: Zone): Box => ({ x: z.x * K + 1, y: z.y * K + 1, w: Math.max(6, z.w * K - 2), h: Math.max(6, z.h * K - 2) });
   const W = L.widthM * K, H = L.heightM * K;
-  const people = Math.max(0, ...w.shifts.map(s => PROCESSES.reduce((a, p) => a + (s.staff[p] || 0), 0)));
-  // shortcut: se dibujan como mucho `max` puntos por zona; alcanza para bodegas de hasta ~40 personas por turno
-  const dots = (k: ProcessKey, x: number, y: number, per: number, gap: number, max = per * 2): string => {
-    const n2 = Math.min(people, max);
-    G.dots[k] = n2;
-    let s = '';
-    for (let i = 0; i < n2; i++) s += `<circle id="w${k}${i}" class="w-dot" cx="${x + (i % per) * gap}" cy="${y + Math.floor(i / per) * gap}" r="4"><title>${t('p.' + k)}</title></circle>`;
-    return s;
+  /* el personal va en negro con una figura, para no confundirlo con los paquetes (naranja y verde) */
+  const badge = (k: ProcessKey, x: number, y: number, right = false): string => {
+    G.staff.push({ k, x, y, right });
+    const bw = badgeW('0/0');
+    return `<g id="wb${k}" class="w-badge zero" transform="translate(${right ? x - bw : x} ${y})"><title>${t('p.' + k)} · ${t('plan.legendBadge')}</title>`
+      + `<rect width="${bw}" height="15" rx="7.5"/><circle class="ico" cx="8.2" cy="5" r="2.3"/><path class="ico" d="M4.5 12.6v-1a3.7 3.7 0 0 1 7.4 0v1z"/><text id="wt${k}" x="14.6" y="11">0/0</text></g>`;
   };
   const area = (r: Box, title: string, sub = ''): string => `<rect class="p-area" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"/><text class="p-az" x="${r.x + 7}" y="${r.y + 14}">${title}</text>${sub ? `<text class="p-sm" x="${r.x + 7}" y="${r.y + 25}">${sub}</text>` : ''}`;
 
@@ -140,12 +142,12 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
     const cols = Math.max(1, Math.floor((r.w - 14) / 11.5)), rows = Math.max(0, Math.floor((r.h - 81) / 11));
     for (let i = 0; i < Math.min(24, cols * rows); i++) h += `<rect id="ibx${i}" class="p-box" x="${r.x + 7 + (i % cols) * 11.5}" y="${r.y + 43 + Math.floor(i / cols) * 11}" width="9" height="9" rx="1.2" style="display:none"/>`;
     h += `<text class="p-md" id="stB" x="${r.x + 7}" y="${r.y + r.h - 32}"></text><text class="p-md" id="stU" x="${r.x + 7}" y="${r.y + r.h - 20}"></text><text class="p-md" id="stL" x="${r.x + 7}" y="${r.y + r.h - 8}"></text>`;
-    h += dots('unload', r.x + r.w - 30, r.y + 12, 3, 10);
+    h += badge('unload', r.x + r.w - 5, r.y + 5, true);
   }
   const zd = Z('decon');
-  if (zd) { const r = R(zd); h += area(r, `<tspan style="font-size:7.6px;letter-spacing:0">${t('plan.decon')}</tspan>`) + `<text class="p-val" id="opn" x="${r.x + 7}" y="${r.y + 36}"></text>` + dots('decon', r.x + r.w - 30, r.y + r.h - 22, 3, 10); }
+  if (zd) { const r = R(zd); h += area(r, `<tspan style="font-size:7.6px;letter-spacing:0">${t('plan.decon')}</tspan>`) + `<text class="p-val" id="opn" x="${r.x + 7}" y="${r.y + 36}"></text>` + badge('decon', r.x + r.w - 5, r.y + r.h - 20, true); }
   const zh = Z('hospital');
-  if (zh) { const r = R(zh); h += area(r, t('plan.hospital')) + `<text class="p-val" id="hos" x="${r.x + 7}" y="${r.y + 36}"></text><text class="p-sm" id="hosd" x="${r.x + 7}" y="${r.y + 50}"></text>` + dots('hospital', r.x + r.w - 30, r.y + 12, 3, 10); }
+  if (zh) { const r = R(zh); h += area(r, t('plan.hospital')) + `<text class="p-val" id="hos" x="${r.x + 7}" y="${r.y + 36}"></text><text class="p-sm" id="hosd" x="${r.x + 7}" y="${r.y + 50}"></text>` + badge('hospital', r.x + r.w - 5, r.y + 5, true); }
 
   /* sorting de entrada: la cinta existe solo con sorter (manual y Pick to Light se hacen a pie) */
   const zs = Z('sort');
@@ -163,7 +165,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
     for (let i = 0; i < n; i++) h += `<rect class="p-st" x="${r.x + 8 + i * gap}" y="${r.y + 5}" width="${Math.min(16, gap - 3)}" height="15" rx="2"/>`;
     const label = ST === 'sorter' ? t('plan.sorter', { b: w.sorting.sorter.chutes }) : ST === 'ptl' ? t('plan.ptl') : t('plan.scan1');
     h += `<text class="p-az" x="${r.x + 8}" y="${r.y + 33}">${label}</text><text class="p-sm" id="sq" x="${r.x + 16 + label.length * 6.4}" y="${r.y + 33}"></text>`;
-    if (r.h > 44) h += dots('sort', r.x + 12, r.y + 45, Math.max(1, Math.floor((r.w - 24) / 11)), 11, 42);
+    if (r.h > 44) h += badge('sort', r.x + 7, r.y + 39);
   }
 
   /* zonas de canastos de cada grupo */
@@ -194,7 +196,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
     const len = vert ? Math.max(4, Math.min(26, (r.h - 70 - 4 * (n - 1)) / n)) : Math.max(4, Math.min(44, (r.w - 12 - 4 * (n - 1)) / n));
     for (let i = 0; i < n; i++) h += vert ? `<rect class="p-st2" x="${r.x + 6}" y="${r.y + 28 + i * (len + 4)}" width="${Math.min(44, r.w - 12)}" height="${len}" rx="3"/>` : `<rect class="p-st2" x="${r.x + 6 + i * (len + 4)}" y="${r.y + 28}" width="${len}" height="${Math.min(26, r.h - 34)}" rx="3"/>`;
     const qy = vert ? r.y + 38 + n * (len + 4) : r.y + r.h - 6;
-    h += `<text class="p-sm" id="rvq" x="${r.x + 5}" y="${qy}"></text>` + (vert ? dots('reverify', r.x + 10, qy + 14, Math.max(1, Math.floor((r.w - 14) / 10)), 10) : '');
+    h += `<text class="p-sm" id="rvq" x="${r.x + 5}" y="${qy}"></text>` + (vert ? badge('reverify', r.x + 4, qy + 6) : '');
   }
 
   /* Stage out: un carril por grupo, con su puerta y su camión afuera */
@@ -202,7 +204,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
   if (lanes.length) {
     const ux = Math.min(...lanes.map(z => z.x)) * K, uy = Math.min(...lanes.map(z => z.y)) * K, uy1 = Math.max(...lanes.map(z => z.y + z.h)) * K;
     h += `<text class="p-az" x="${ux + 2}" y="${uy - 6}">${t('plan.stageout')}</text><text class="p-sm" x="${ux + 82}" y="${uy - 6}">${t('plan.stageoutSub')}</text>`;
-    h += dots('load', ux + 48, uy1 + 14, 8, 10, 8) + `<text class="p-az" x="${ux + 2}" y="${uy1 + 18}" style="font-size:9px">${t('plan.load')}</text>`;
+    h += badge('load', ux + 42, uy1 + 7) + `<text class="p-az" x="${ux + 2}" y="${uy1 + 18}" style="font-size:9px">${t('plan.load')}</text>`;
   }
   let dockLabel = false;
   so.forEach(gi => {
@@ -239,7 +241,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
     h += `<text class="p-sm" x="${r.x + 6}" y="${r.y + 30}" style="font-size:8px">${t('plan.routeSort')}</text>`;
     for (let i = 0; i < nB; i++) h += `<rect class="p-st" x="${r.x + 6}" y="${r.y + 36 + i * (bh2 + 4)}" width="44" height="${bh2}" rx="3"/>`;
     const qy = r.y + 46 + nB * (bh2 + 4);
-    h += `<text class="p-sm" id="brq" x="${r.x + 6}" y="${qy}"></text>` + dots('branch', r.x + 10, qy + 12, 4, 10);
+    h += `<text class="p-sm" id="brq" x="${r.x + 6}" y="${qy}"></text>` + badge('branch', r.x + 4, qy + 6);
     const x0 = r.x + 60, y0 = r.y + 24, aw = r.w - 66, ah = r.h - 30;
     const rRows = R2 <= 5 ? 1 : R2 <= 12 ? 2 : R2 <= 24 ? 3 : 4, rCols = Math.ceil(R2 / rRows);
     const rw = Math.max(8, Math.min(80, (aw - 6 * (rCols - 1)) / rCols)), rh = Math.max(8, Math.min(70, (ah - 6 * (rRows - 1)) / rRows));
@@ -265,7 +267,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
   if (zrt) {
     const r = R(zrt);
     h += area(r, t('plan.returns'), t('plan.returnsSub')) + `<text class="p-md" id="rtq" x="${r.x + 7}" y="${r.y + 42}"></text><text class="p-md" id="rtb" x="${r.x + 7}" y="${r.y + 56}"></text>`;
-    h += dots('returns', r.x + r.w - 46, r.y + 12, 4, 10);
+    h += badge('returns', r.x + r.w - 5, r.y + 5, true);
   }
   const zr2 = Z('rt2Door');
   if (zr2) {
@@ -354,9 +356,14 @@ export function renderPlan(G: Geo, S: PlayState, tNow: number, w: Warehouse, r: 
     setTxt('rtc' + i, c ? nf(c) : '');
     setCls('rt' + i, 'rt' + (S.pm[i] ? ' wait' : c ? ' ready' : ''));
   });
-  PROCESSES.forEach(p => {
-    const nn = G.dots[p] || 0, b = smp?.busy[p] ?? 0, d = smp?.duty[p] ?? 0;
-    for (let i = 0; i < nn; i++) setCls(`w${p}${i}`, 'w-dot' + (i < b ? ' busy' : i < d ? '' : ' off'));
+  G.staff.forEach(({ k, x, y, right }) => {
+    const d = smp?.duty[k] ?? 0, txt = `${smp?.busy[k] ?? 0}/${d}`, el = document.getElementById('wt' + k);
+    if (!el || el.textContent === txt) return;
+    const g = el.parentNode as SVGGElement, bw = badgeW(txt);
+    el.textContent = txt;
+    g.querySelector('rect')!.setAttribute('width', String(bw));
+    g.setAttribute('transform', `translate(${right ? x - bw : x} ${y})`);
+    g.classList.toggle('zero', !d);
   });
 }
 
