@@ -39,11 +39,19 @@ console.log('selector:', opts, 'opciones · modelos', models.join(' / '), '· pa
 if (opts !== 3 || models.length !== 3 || countries.length !== 7 || soon !== 6 || !flagsOk || searched !== 'PerúPróximamente' || whs.join() !== 'Jamaica') errs.push('el selector de bodegas no muestra lo esperado');
 const info = await pg.evaluate(() => document.querySelector('.runinfo')?.textContent);
 console.log('runinfo:', info);
-// saltar al martes 10:00 y reproducir un momento
-await pg.click('.daybar button:nth-child(2)');
-await pg.waitForTimeout(300);
+// plano protagonista: menú plegado a íconos, saltar al martes y reproducir un momento
+const railW = await pg.evaluate(() => document.querySelector('.sidebar').getBoundingClientRect().width);
+const navName = await pg.locator('nav button:nth-child(2)').getAttribute('title');
+console.log('menú plegado:', railW, 'px · ícono de', navName);
+if (railW > 60 || !navName) errs.push('en el plano el menú debería plegarse a íconos con su nombre');
+// la bodega recién elegida se simula con un pequeño retraso y al terminar el reproductor vuelve al inicio: se reintenta el clic
+let day = '';
+for (let i = 0; i < 10 && !/^(Mar|Tue)/.test(day); i++) { await pg.click('.ticks button:nth-child(2)'); await pg.waitForTimeout(300); day = await pg.locator('.pb-time .clock').textContent(); }
+if (!/^(Mar|Tue)/.test(day)) errs.push('el día del deslizador no llevó al martes: ' + day);
+await pg.click('.livebtn'); await pg.waitForSelector('.float.live');
 await shot('plan.png');
-await pg.click('.ctl .btn.pri'); await pg.waitForTimeout(1200); await pg.click('.ctl .btn.pri');
+await pg.click('.livebtn');
+await pg.click('.pb-play .btn.pri'); await pg.waitForTimeout(1200); await pg.click('.pb-play .btn.pri');
 await pg.click('nav button:nth-child(2)'); await pg.waitForTimeout(400); await shot('results.png');
 await pg.click('nav button:nth-child(4)'); await pg.waitForTimeout(300);
 const sections = await pg.locator('.subnav button').count();
@@ -62,15 +70,24 @@ if (v1 !== v0) errs.push('deshacer no volvió al valor anterior');
 await inp.fill('1'); await inp.press('Tab'); await pg.waitForTimeout(300);
 // plano: desplegable de indicadores y panel de zona
 await pg.click('nav button:nth-child(1)'); await pg.waitForSelector('#plan g#fx', { state: 'attached' });
-await pg.click('.kpibar summary'); await pg.waitForTimeout(200);
+await pg.click('.planbar .chips'); await pg.waitForTimeout(200);
 const kp = await pg.locator('.kpigrid .stat').count();
 const delta = await pg.locator('.kpigrid .delta').count();
 console.log('indicadores:', kp, '· con cambio frente a antes:', delta);
 if (kp !== 5) errs.push('el desplegable debería tener 5 indicadores');
+const chips = await pg.locator('.planbar .chip').allTextContents();
+console.log('fichas:', chips.join(' | '));
+if (chips.length !== 5 || !(await pg.locator('.chip.good, .chip.bad').count())) errs.push('faltan las fichas de indicadores con la meta');
+await pg.click('.planbar .chips');
 await pg.locator('#plan .zhit[data-zone^="sort:"]').click();
-await pg.waitForSelector('.zpanel', { timeout: 5000 });
-console.log('panel de zona:', await pg.locator('.zpanel h2').textContent());
+await pg.waitForSelector('.float .zpanel', { timeout: 5000 });
+await pg.waitForSelector('.leader path', { state: 'attached', timeout: 2000 }).catch(() => errs.push('falta la línea guía del panel a la zona'));
+const covers = await pg.evaluate(() => { const z = document.querySelector('.zhit.sel').getBoundingClientRect(), p = document.querySelector('.float').getBoundingClientRect(); return z.left < p.right && p.left < z.right && z.top < p.bottom && p.top < z.bottom; });
+console.log('panel de zona:', await pg.locator('.zpanel h2').textContent(), '· lado', await pg.evaluate(() => document.querySelector('.float').classList[1]), '· tapa la zona:', covers);
+if (covers) errs.push('el panel flotante tapa la zona elegida');
 await shot('zone.png');
+await pg.keyboard.press('Escape');
+if (await pg.locator('.zpanel').count()) errs.push('Escape no cerró el panel de zona');
 // reporte A4
 await pg.click('nav button:nth-child(5)'); await pg.waitForSelector('.report .page', { timeout: 5000 });
 const pages = await pg.locator('.report .page').count();
@@ -116,7 +133,7 @@ await pg.click('nav button:nth-child(1)'); await pg.waitForTimeout(500); await s
 
 // editor de disposición: arrastrar una zona cambia las distancias y vuelve a simular
 pg.on('dialog', d => d.accept(d.type() === 'prompt' ? (/meters|metros/.test(d.message()) ? '40' : '1') : undefined));
-await pg.click('.ctl button:has-text("✎")');
+await pg.click('.pb-play button:has-text("✎")');
 await pg.waitForSelector('#layout');
 const firstDist = () => pg.evaluate(() => document.querySelectorAll('.edfoot table')[1]?.querySelector('tbody tr td:nth-child(3)')?.textContent);
 const d0 = await firstDist();
@@ -165,6 +182,7 @@ await shot('plan_bg.png');
 const worker = await pg.evaluate(() => typeof Worker);
 console.log('Worker:', worker);
 // Nuevo abre el selector: Continuar vuelve al proyecto; elegir Perú (con cambios sin guardar pide confirmar)
+await pg.click('.railbtn'); // en el plano el menú está plegado: se despliega para llegar a Nuevo
 await pg.click('.sidebar .filebar button:first-child'); await pg.waitForSelector('.start');
 const resume = await pg.locator('.st-resume b').textContent();
 await pg.click('.st-resume .btn'); await pg.waitForSelector('.start', { state: 'detached' });

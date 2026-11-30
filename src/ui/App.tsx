@@ -21,6 +21,16 @@ const TABS: Tab[] = ['plan', 'results', 'scenarios', 'config', 'report'];
 const UNDO_MAX = 20;
 const summarizeRuns = (runs: Kpis[]): KpiSummaries => Object.fromEntries(KPI_KEYS.map(k => [k, summarize(runs.map(x => x[k]))])) as KpiSummaries;
 interface Run { w: Warehouse; r: SimResult; warnings: Warning[]; ms: number; k: Kpis }
+/** Íconos de lucide (ISC) para el menú; plegado en Plano y simulación solo se ven los íconos. */
+const ico = (...d: string[]) => <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">{d.map(x => <path d={x} />)}</svg>;
+const PANEL = 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18';
+const TAB_ICON: Record<Tab, ReturnType<typeof ico>> = {
+  plan: ico('M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z', 'M15 5.764v15', 'M9 3.236v15'),
+  results: ico('M3 3v16a2 2 0 0 0 2 2h16', 'M18 17V9', 'M13 17V5', 'M8 17v-3'),
+  scenarios: ico('M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z', 'M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12', 'M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17'),
+  config: ico('M20 7h-9', 'M14 17H5', 'M14 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'M4 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0'),
+  report: ico('M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M10 9H8', 'M16 13H8', 'M16 17H8'),
+};
 const stored = <T extends string>(key: string, ok: readonly T[], d: T): T => { try { const v = localStorage.getItem(key) as T; return ok.includes(v) ? v : d; } catch { return d; } };
 
 function warnText(x: Warning): string {
@@ -45,6 +55,7 @@ export function App() {
   const [tab, setTab] = useState<Tab>(() => stored('dtw-tab', TABS, 'plan'));
   const [section, setSection] = useState<Section>(() => stored('dtw-section', SECTIONS, 'general'));
   const [planEdit, setPlanEdit] = useState(false);
+  const [railOpen, setRailOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [undoN, setUndoN] = useState(0);
   /** Selector de bodegas: se muestra al abrir MAT y con «Nuevo». */
@@ -182,14 +193,18 @@ export function App() {
   const shownWarns = tab === 'config' ? warns.filter(x => WARN_SECTION[x.key] === section) : warns;
   // una comparación corrida antes del último cambio ya no vale para Resultados ni para el reporte
   const freshCmp = cmp && cmp.at === project.updatedAt ? cmp : null;
+  // en el plano el menú se pliega a una franja de íconos para dejarle el ancho al plano (lo demás se oculta por CSS)
+  const rail = tab === 'plan' && !railOpen;
 
   return (
     <WhContext.Provider value={{ w: project.warehouse, update }}>
-      <div class="app">
+      <div class={'app' + (rail ? ' rail' : '')}>
         <aside class="sidebar">
           <div class="logo">
             <svg aria-hidden="true" viewBox="0 0 120 120"><rect x="34" y="6" width="80" height="80" rx="10" fill="none" stroke="#76bd1d" stroke-width="12" /><rect x="6" y="34" width="80" height="80" rx="10" fill="#ffffff" /></svg>
             <b>MAT</b><small>{t('app.sub')}</small>
+            {tab === 'plan' && <button class="railbtn" onClick={() => setRailOpen(!railOpen)} aria-label={t(rail ? 'rail.open' : 'rail.close')} title={t(rail ? 'rail.open' : 'rail.close')}>
+              {ico(PANEL, rail ? 'm14 9 3 3-3 3' : 'm16 15-3-3 3-3')}</button>}
           </div>
           <div class="proj">
             <small>{t('proj')}</small>
@@ -209,7 +224,7 @@ export function App() {
             }} />
           </div>
           <nav aria-label={t('nav')}>
-            {TABS.map(k => <button class={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); setPlanEdit(false); }}>{t('tab.' + k)}</button>)}
+            {TABS.map(k => <button class={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} title={rail ? t('tab.' + k) : undefined} onClick={() => { setTab(k); setPlanEdit(false); }}>{TAB_ICON[k]}<span>{t('tab.' + k)}</span></button>)}
           </nav>
           {tab === 'config' && (
             <div class="subnav" role="group" aria-label={t('tab.config')}>
