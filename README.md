@@ -58,7 +58,7 @@ npm install
 npm run dev        # servidor local con recarga
 npm test           # tests del motor, i18n y archivos de proyecto
 npm run build      # genera dist/index.html (archivo único)
-npm run e2e        # prueba de humo en Chromium (requiere Playwright)
+npm run e2e        # prueba de humo en Chromium (la primera vez: npx playwright install chromium); CI también la corre
 ```
 
 Para publicar una versión, se copia `dist/index.html` a `releases/digital-twin-bodegas.html`. El CI (GitHub Actions) corre los tests y verifica que esa copia esté al día.

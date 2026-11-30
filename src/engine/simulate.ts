@@ -63,7 +63,8 @@ export interface SimResult {
 }
 
 /* ------------------------------------------------------------------ */
-interface Pkg { ti: number; g: number; s: number; r: number; vol: number; kg: number; wi2: number; bi: number; nc: boolean; relabeled: boolean; bad: boolean; done: boolean }
+/** res: ya no lo espera su camión de entrada (clasificado, en el hospital o fuera del flujo). */
+interface Pkg { ti: number; g: number; s: number; r: number; vol: number; kg: number; wi2: number; bi: number; nc: boolean; relabeled: boolean; bad: boolean; done: boolean; res: boolean }
 interface Unit { pk: Pkg[]; sk: string | null; m3: number; kg: number }
 /** tr: minutos de traslado de la tarea (a productividad 100 %); m: metros recorridos. */
 interface Job { pk: number; base: () => number; tr?: number; m?: number; cust?: boolean; machine?: () => number; start?: () => void; done: () => void; cancelled?: boolean; started?: boolean; eq?: number; free?: boolean }
@@ -308,10 +309,10 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     const kg = pr.weightKg * fk;
     // shortcut: se comparan las medidas sin rotar el paquete; alcanza mientras no se modelen paquetes alargados
     const nc = ST === 'sorter' && (kg > SR.maxKg || pr.lengthCm * f > SR.maxLengthCm || pr.widthCm * f > SR.maxWidthCm || pr.heightCm * f > SR.maxHeightCm);
-    return { ti, g, s, r: G[g].dest === 'branch' ? Math.floor(rnd() * R) : -1, vol: (pr.lengthCm * pr.widthCm * pr.heightCm / 1000) * f * f * f, kg, wi2: -1, bi: -1, nc, relabeled: false, bad: false, done: false };
+    return { ti, g, s, r: G[g].dest === 'branch' ? Math.floor(rnd() * R) : -1, vol: (pr.lengthCm * pr.widthCm * pr.heightCm / 1000) * f * f * f, kg, wi2: -1, bi: -1, nc, relabeled: false, bad: false, done: false, res: false };
   };
 
-  interface InTruck { ti: number; name: string; day: number; arr: number; ulds: Pkg[][]; boxes: Pkg[][]; loose: Pkg[]; total: number; sorted: number; looseDone: number; unloadLeft: number; unloadEnd: number | null; sortEnd: number | null }
+  interface InTruck { ti: number; name: string; day: number; arr: number; ulds: Pkg[][]; boxes: Pkg[][]; loose: Pkg[]; total: number; sorted: number; looseDone: number; unloadLeft: number; unloadEnd: number | null; sortEnd: number | null; closed: boolean }
   const trucks: InTruck[] = [];
   const groupTot = G.map(() => 0), routeTot = new Array(R).fill(0), allPk: Pkg[] = [];
   let totPk = 0, totBoxes = 0, totUld = 0, totLoose = 0, totKg = 0, totL = 0;
@@ -327,7 +328,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
       const mk = (k: number): Pkg[] => { const a: Pkg[] = []; for (let i = 0; i < k; i++) { const p = makePkg(ti); a.push(p); allPk.push(p); groupTot[p.g]++; if (p.r >= 0) routeTot[p.r]++; totKg += p.kg; totL += p.vol; } return a; };
       const chunk = (arr2: Pkg[], size: number): Pkg[][] => { const out: Pkg[][] = []; for (let i = 0; i < arr2.length; i += size) out.push(arr2.slice(i, i + size)); return out; };
       const ulds = chunk(mk(nU), def.pkgsPerUld), boxes = chunk(mk(nB), def.pkgsPerBox), loose = mk(nL);
-      trucks.push({ ti, name: def.name, day: d, arr, ulds, boxes, loose, total: n, sorted: 0, looseDone: 0, unloadLeft: ulds.length + boxes.length + loose.length, unloadEnd: null, sortEnd: null });
+      trucks.push({ ti, name: def.name, day: d, arr, ulds, boxes, loose, total: n, sorted: 0, looseDone: 0, unloadLeft: ulds.length + boxes.length + loose.length, unloadEnd: null, sortEnd: null, closed: false });
       totPk += n; totBoxes += boxes.length; totUld += ulds.length; totLoose += nL;
     }
   });
@@ -403,6 +404,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   const sendsOnFull = (gi: number): boolean => G[gi].dest === 'branch' && !G[gi].reverify;
   /** Reserva lugar en el canasto al empezar la tarea; devuelve los minutos extra si hubo que cambiar un canasto lleno. */
   const reserve = (pk: Pkg): number => {
+    if (trucks[pk.ti].closed) return 0; // vuelve del hospital con su camión cerrado: el lugar se busca al dejarlo (place)
     const key = pk.ti + '|' + pk.g + '-' + pk.s;
     let f = fill.get(key), extra = 0;
     if (!f) { f = { n: 0, l: 0, idx: 0, assigned: [0] }; fill.set(key, f); basketsUsed[pk.g]++; }
@@ -423,20 +425,39 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     inBaskets.n -= b.length; basketsWaiting -= b.length;
     toDest(+sk.split('-')[0], mkUnit(b, sk));
   };
-  const resolve = (pk: Pkg): void => { const tr = trucks[pk.ti]; if (++tr.sorted === tr.total) { tr.sortEnd = now; closeTruck(tr); } };
+  /* el que vuelve del hospital con su camión ya cerrado espera en un canasto de su servicio: sale con los canastos del próximo
+     camión que se cierre o, a más tardar, en el Pre-CPT (90 min antes del próximo corte de su grupo) */
+  // shortcut: si sale en el Pre-CPT va en un contenedor aparte (en Jamaica, ~45 más por semana); cuando los contenedores junten camiones, va al abierto
+  const PRE_CPT_MIN = 90;
+  const lateBuf = new Map<string, Pkg[]>();
+  // esperar al corte no es trabajo pendiente: no cuenta en basketsWaiting, que retiene las horas extra
+  const takeLate = (sk: string): Pkg[] => { const b = lateBuf.get(sk) ?? []; lateBuf.delete(sk); basketsWaiting += b.length; return b; };
+  const flushLate = (sk: string): void => { const b = takeLate(sk); if (b.length) ship(+sk.split('-')[0], [{ sk, pk: b }]); };
+  const holdLate = (pk: Pkg): void => {
+    const sk = pk.g + '-' + pk.s, b = lateBuf.get(sk);
+    basketsWaiting--;
+    if (b) { b.push(pk); return; }
+    lateBuf.set(sk, [pk]);
+    const cuts = G[pk.g].dest === 'branch' ? cptRoute.flat() : cptStage[pk.g];
+    const next = Math.min(...cuts.filter(x => x > now));
+    at(Number.isFinite(next) ? next - PRE_CPT_MIN : now, () => flushLate(sk));
+  };
+  const resolve = (pk: Pkg): void => { if (pk.res) return; pk.res = true; const tr = trucks[pk.ti]; if (++tr.sorted === tr.total) { tr.sortEnd = now; closeTruck(tr); } };
   const place = (pk: Pkg): void => {
-    const key = pk.ti + '|' + pk.g + '-' + pk.s;
-    let b = baskets.get(key);
-    if (!b) { b = []; baskets.set(key, b); }
-    (b[pk.bi] ||= []).push(pk);
+    const key = pk.ti + '|' + pk.g + '-' + pk.s, late = trucks[pk.ti].closed;
     pk.bad = rnd() * 100 < DIS.missortPct[ST];
     EV['WI-3 + WI-4']++; scans[pk.g]++; hadd('sorted', 1); inBaskets.n++; basketsWaiting++;
     L('sortE', { sk: pk.g + '-' + pk.s });
+    if (late) { holdLate(pk); return; }
+    let b = baskets.get(key);
+    if (!b) { b = []; baskets.set(key, b); }
+    (b[pk.bi] ||= []).push(pk);
     if (sendsOnFull(pk.g)) sendIfComplete(key, pk.bi);
     resolve(pk);
   };
   const toHospital = (pk: Pkg): void => {
     hosp.in++;
+    resolve(pk); // los canastos de su camión no lo esperan
     L('hosIn');
     submit('hospital', { pk: 1, base: () => T('relabel'), ...mv(D.hospital, TV.modes.hospital, 1 / cap.basketPkgs), done: () => {
       if (rnd() < HOS.relabelPct / 100) { hosp.relabeled++; pk.relabeled = true; L('hosOut', { k: 'r' }); submitSort(pk); }
@@ -474,6 +495,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
 
   /* paso 4-5: cierre del camión → reverificación/contenedores o directo */
   function closeTruck(tr: InTruck): void {
+    tr.closed = true;
     L('close', { ti: tr.ti });
     G.forEach((g, gi) => {
       const chunks: { sk: string; pk: Pkg[] }[] = [];
@@ -481,26 +503,34 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
         const key = tr.ti + '|' + gi + '-' + si;
         (baskets.get(key) ?? []).forEach(b => { if (b && b.length) chunks.push({ sk: gi + '-' + si, pk: b }); });
         baskets.delete(key); fill.delete(key);
+        // los que esperaban del hospital van en el último canasto de su servicio
+        const lb = takeLate(gi + '-' + si), last = chunks[chunks.length - 1];
+        if (lb.length) { if (last?.sk === gi + '-' + si) last.pk.push(...lb); else chunks.push({ sk: gi + '-' + si, pk: lb }); }
       });
-      if (!chunks.length) return;
-      if (g.reverify) {
-        let pend = chunks.length;
-        const all: Pkg[] = [];
-        chunks.forEach(c => submit('reverify', { pk: c.pk.length, base: () => Tn('reverify', c.pk.length) + fixMissorts(c.pk), ...mv(D.first[gi], TV.modes.baskets),
-          start: () => { L('rvS', { sk: c.sk, n: c.pk.length }); inBaskets.n -= c.pk.length; basketsWaiting -= c.pk.length; },
-          done: () => {
-            EV['AV-1'] += c.pk.length; scans[gi] += c.pk.length; all.push(...c.pk); L('rvE', { n: c.pk.length });
-            if (--pend === 0) {
-              const conts: Pkg[][] = [];
-              let cur: Pkg[] = [], l = 0;
-              all.forEach(p => { if (cur.length && (cur.length + 1 > cap.containerPkgs || l + p.vol > cap.containerLiters)) { conts.push(cur); cur = []; l = 0; } cur.push(p); l += p.vol; });
-              if (cur.length) conts.push(cur);
-              containers[gi] += conts.length;
-              conts.forEach(part => submit('reverify', { pk: 0, base: () => T('container'), ...mv(D.second[gi], TV.modes.containers), done: () => { L('cont', { g: gi, n: part.length }); toDest(gi, mkUnit(part, null)); } }));
-            }
-          } }));
-      } else chunks.forEach(c => { inBaskets.n -= c.pk.length; basketsWaiting -= c.pk.length; toDest(gi, mkUnit(c.pk, c.sk)); });
+      ship(gi, chunks);
     });
+  }
+  /** Canastos de un grupo hacia reverificación y contenedores, o directo a su destino. */
+  function ship(gi: number, chunks: { sk: string; pk: Pkg[] }[]): void {
+    const g = G[gi];
+    if (!chunks.length) return;
+    if (g.reverify) {
+      let pend = chunks.length;
+      const all: Pkg[] = [];
+      chunks.forEach(c => submit('reverify', { pk: c.pk.length, base: () => Tn('reverify', c.pk.length) + fixMissorts(c.pk), ...mv(D.first[gi], TV.modes.baskets),
+        start: () => { L('rvS', { sk: c.sk, n: c.pk.length }); inBaskets.n -= c.pk.length; basketsWaiting -= c.pk.length; },
+        done: () => {
+          EV['AV-1'] += c.pk.length; scans[gi] += c.pk.length; all.push(...c.pk); L('rvE', { n: c.pk.length });
+          if (--pend === 0) {
+            const conts: Pkg[][] = [];
+            let cur: Pkg[] = [], l = 0;
+            all.forEach(p => { if (cur.length && (cur.length + 1 > cap.containerPkgs || l + p.vol > cap.containerLiters)) { conts.push(cur); cur = []; l = 0; } cur.push(p); l += p.vol; });
+            if (cur.length) conts.push(cur);
+            containers[gi] += conts.length;
+            conts.forEach(part => submit('reverify', { pk: 0, base: () => T('container'), ...mv(D.second[gi], TV.modes.containers), done: () => { L('cont', { g: gi, n: part.length }); toDest(gi, mkUnit(part, null)); } }));
+          }
+        } }));
+    } else chunks.forEach(c => { inBaskets.n -= c.pk.length; basketsWaiting -= c.pk.length; toDest(gi, mkUnit(c.pk, c.sk)); });
   }
   /** Corrige en el momento los paquetes mal clasificados y devuelve el tiempo que lleva. */
   // shortcut: el paquete sigue en el flujo de su grupo correcto (no se modela el canasto equivocado); alcanza para medir tiempo y cantidad

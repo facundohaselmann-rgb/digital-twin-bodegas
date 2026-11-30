@@ -21,7 +21,7 @@ describe('conclusión automática del reporte', () => {
   });
   it('nombra el único grupo que pierde el CPT (Sur en la bodega Modelo)', () => {
     const { r, k } = run(modelWarehouse());
-    expect(conclusion(k, r, null)).toMatch(/El CPT se pierde en el grupo Sur \(70,1 %\)/);
+    expect(conclusion(k, r, null)).toMatch(/El CPT se pierde en el grupo Sur \(\d+,\d %\); el resto de los grupos cumple/);
   });
   it('dotación al límite y horas extra', () => {
     const { r, k } = run();
