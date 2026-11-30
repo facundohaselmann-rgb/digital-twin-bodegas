@@ -1,5 +1,5 @@
 // Prueba de humo: abre el HTML generado desde file:// en Chromium y recorre las pestañas.
-// Uso: npm run build && npm run e2e   (requiere Playwright instalado)
+// Uso: npm run build && npm run e2e   (la primera vez: npx playwright install chromium)
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';

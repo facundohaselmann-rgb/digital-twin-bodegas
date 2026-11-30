@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { CptStat, SimResult } from '../../engine/simulate';
 import { COST_CATEGORIES, PROCESSES, type ProcessKey, type Warehouse } from '../../model/types';
 import { computeCost } from '../../engine/kpis';
+import { GOAL } from '../../engine/optimize';
 import { CompareTable, KpiTable, fmtKpi, type Comparison, type KpiSummaries } from './ScenariosTab';
 import { fmtDur, fmtHM } from '../../model/time';
 import { dayName, getLang, nf, pct, t } from '../../i18n';
@@ -70,7 +71,7 @@ export function ResultsTab({ w, r, rep, cmp, onReport }: { w: Warehouse; r: SimR
         <div class="stat"><div class="l">{t('res.kpiCost')}</div><div class="v">{nf(cost.perPkg, 3)} <small>USD</small></div><div class="d">{rep.s ? `± ${fmtKpi('costPerPkg', rep.s.costPerPkg.ci)} · ` : ''}{t('res.kpiCostSub', { total: usd(cost.total), inbound: nf(r.totals.inbound) })}</div></div>
         <div class="stat"><div class="l">{t('res.kpiPkgs')}</div><div class="v">{nf(r.totals.pkgs)}</div><div class="d">{t('res.kpiPkgsSub', { boxes: nf(r.totals.boxes), ulds: nf(r.totals.ulds), loose: nf(r.totals.loose) })}</div></div>
         <div class="stat"><div class="l">{t('res.kpiDispatched')}</div><div class="v">{nf(dispatchedWeek)}</div><div class="d">{t('res.kpiCarried', { n: nf(r.totals.pkgs - dispatchedWeek - r.hospital.destroyed) })}</div></div>
-        <div class="stat"><div class="l">{t('res.kpiCpt')}</div><div class={'v ' + (r.cpt.pct < 0.95 ? 'ko' : '')}>{pct(r.cpt.pct)}</div><div class="d">{t('res.kpiCptSub', { late: nf(r.cpt.late + r.cpt.noCpt), delay: fmtDur(r.cpt.delayMean) })}</div></div>
+        <div class="stat"><div class="l">{t('res.kpiCpt')}</div><div class={'v ' + (r.cpt.pct < GOAL.cptMin ? 'ko' : '')}>{pct(r.cpt.pct)}</div><div class="d">{t('res.kpiCptSub', { late: nf(r.cpt.late + r.cpt.noCpt), delay: fmtDur(r.cpt.delayMean) })}</div></div>
         <div class="stat wide2"><div class="l">{t('res.kpiTime')}</div>
           <div class="quad"><div><small>{t('res.mean')}</small><b>{hours(T.mean)}</b></div><div><small>P90</small><b>{hours(T.p90)}</b></div><div><small>P95</small><b>{hours(T.p95)}</b></div><div><small>P98</small><b>{hours(T.p98)}</b></div></div></div>
         <div class="stat"><div class="l">{t('res.kpiHours')}</div><div class="v">{hrs(busy)} h</div><div class="d">{t('res.kpiHoursSub', { paid: hrs(paid), util: pct(paid ? busy / paid : 0) })}</div></div>
@@ -212,7 +213,8 @@ export function ResultsTab({ w, r, rep, cmp, onReport }: { w: Warehouse; r: SimR
 
 function exportCSV(w: Warehouse, r: SimResult): void {
   // los números se escriben con el separador decimal del idioma para que Excel los lea bien (p. ej. 18,5 en español)
-  const q = (v: unknown) => `"${String(typeof v === 'number' ? (isFinite(v) ? v.toLocaleString(getLang(), { useGrouping: false, maximumFractionDigits: 2 }) : '') : v ?? '').replace(/"/g, '""')}"`;
+  // un texto que empieza con = + - @ va con apóstrofo: si no, Excel lo ejecuta como fórmula (los números no lo llevan)
+  const q = (v: unknown) => `"${(typeof v === 'number' ? (isFinite(v) ? v.toLocaleString(getLang(), { useGrouping: false, maximumFractionDigits: 2 }) : '') : String(v ?? '').replace(/^[=+\-@]/, "'$&")).replace(/"/g, '""')}"`;
   const rows: string[] = [];
   const line = (...a: unknown[]) => rows.push(a.map(q).join(';'));
   const h = (m: number) => m / 60;

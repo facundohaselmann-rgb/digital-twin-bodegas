@@ -61,6 +61,16 @@ describe('simulación semanal — plantilla Jamaica', () => {
     expect(r2.endT).toBe(r.endT);
   });
 
+  it('un paquete demorado en el hospital no frena los canastos de su camión', () => {
+    const w2 = base();
+    // pocos paquetes (0,2 %) que tardan 4 h: casi no suman trabajo, solo demora
+    w2.times.relabel = { min: 200, mode: 240, max: 300 }; w2.hospital.exceptionPct = 0.2;
+    const r2 = simulate(w2);
+    expect(r2.hospital.in).toBeGreaterThan(20);
+    expect(r2.totals.unfinished).toBe(0); // los que vuelven tarde igual salen
+    expect(r2.cpt.pct).toBeGreaterThan(0.98); // antes: ~82 %, los canastos de cada camión esperaban a su último paquete
+  });
+
   it('horas por proceso y turno: suman las del turno y, entre turnos, las de cada proceso', () => {
     r.shifts.forEach(s => expect(Object.values(s.procMin).reduce((a, b) => a + b, 0)).toBeCloseTo(s.busyMin, 6));
     r.processes.forEach(p => expect(r.shifts.reduce((a, s) => a + s.procMin[p.key], 0)).toBeCloseTo(p.busyMin, 6));

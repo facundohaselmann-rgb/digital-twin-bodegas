@@ -31,15 +31,15 @@ function getWorker(): Worker | null {
   }
 }
 
-export function runSimulation(w: Warehouse, opt: SimOptions = {}): Promise<{ r: SimResult; ms: number; inWorker: boolean }> {
+export function runSimulation(w: Warehouse, opt: SimOptions = {}): Promise<{ r: SimResult; ms: number }> {
   const wk = getWorker();
-  const direct = () => { const t0 = performance.now(); const r = simulate(w, opt); return { r, ms: performance.now() - t0, inWorker: false }; };
+  const direct = () => { const t0 = performance.now(); const r = simulate(w, opt); return { r, ms: performance.now() - t0 }; };
   if (!wk) return Promise.resolve().then(direct);
   const id = ++seq;
   return new Promise<{ r: SimResult; ms: number }>((resolve, reject) => {
     pending.set(id, { resolve, reject });
     wk.postMessage({ id, w, opt });
-  }).then(x => ({ ...x, inWorker: true }), () => direct());
+  }).catch(direct);
 }
 
 /* Corridas múltiples repartidas entre varios workers (uno por núcleo, menos uno para la pantalla).

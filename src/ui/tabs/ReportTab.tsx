@@ -5,6 +5,7 @@ import { getLang, nf, pct, t } from '../../i18n';
 import { COST_CATEGORIES, PROCESSES, type PlanBackground, type Warehouse } from '../../model/types';
 import type { SimResult } from '../../engine/simulate';
 import { computeCost, type Kpis } from '../../engine/kpis';
+import { GOAL } from '../../engine/optimize';
 import { buildPlan } from '../../plan/plan';
 import { conclusion } from '../../report/conclusion';
 import type { Comparison, KpiSummaries } from './ScenariosTab';
@@ -92,7 +93,7 @@ export function ReportTab({ w, r, k, rep, cmp, text, setText, plan, scenario }: 
     </>),
     cpt: () => page('cpt', t('rep.cpt'), <>
       <table class="rtbl"><thead><tr><th>{t('res.group')}</th><th>{t('cfg.dest')}</th><th class="n">{t('res.pkgs')}</th><th class="n">{t('k.cptPct')}</th><th class="n">{t('zp.late')}</th><th class="n">P90</th></tr></thead>
-        <tbody>{r.groups.map(g => <tr class={g.cpt.n && g.cpt.pct < 0.95 ? 'bad' : ''}><td>{g.name}</td><td>{g.dest === 'branch' ? 'Branch' : 'Stage out'}</td><td class="n">{nf(g.pkgs)}</td><td class="n">{pct(g.cpt.pct)}</td><td class="n">{nf(g.cpt.late + g.cpt.noCpt)}</td><td class="n">{nf(g.time.p90 / 60, 1)} h</td></tr>)}</tbody></table>
+        <tbody>{r.groups.map(g => <tr class={g.cpt.n && g.cpt.pct < GOAL.cptMin ? 'bad' : ''}><td>{g.name}</td><td>{g.dest === 'branch' ? 'Branch' : 'Stage out'}</td><td class="n">{nf(g.pkgs)}</td><td class="n">{pct(g.cpt.pct)}</td><td class="n">{nf(g.cpt.late + g.cpt.noCpt)}</td><td class="n">{nf(g.time.p90 / 60, 1)} h</td></tr>)}</tbody></table>
     </>),
     plan: () => page('plan', t('rep.plan'), <><PlanSnap w={w} plan={plan} /><p class="rnote">{t('rep.planNote', { km: nf(r.travel.km, 1), h: nf(r.travel.hours, 1) })}</p></>),
     returns: () => page('returns', t('rep.returns'), <div class="rtiles">

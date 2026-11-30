@@ -20,3 +20,6 @@ jobs:
       # el HTML que se descarga tiene que ser el que sale de este código
       - name: releases/ está al día
         run: cmp dist/index.html releases/digital-twin-bodegas.html
+      # la prueba de humo abre el HTML en Chromium: cubre la interfaz, guardar/abrir y que los workers carguen desde file://
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e

@@ -2,7 +2,7 @@
    búsqueda de varios minutos siga corriendo y conserve su resultado aunque se cambie de pestaña o se edite la bodega. */
 import { useState, type Dispatch, type StateUpdater } from 'preact/hooks';
 import { cancelBatch, CANCELLED, runBatch } from '../../engine/runner';
-import { applyPlan, meanKpi, optimize, sweep, type Eval, type Evaluate, type OptResult, type Step, type SweepRow } from '../../engine/optimize';
+import { applyPlan, GOAL, meanKpi, optimize, sweep, type Eval, type Evaluate, type OptResult, type Step, type SweepRow } from '../../engine/optimize';
 import type { Kpis } from '../../engine/kpis';
 import { normalize } from '../../model/normalize';
 import { STAFFED, type Project, type Warehouse } from '../../model/types';
@@ -109,7 +109,7 @@ export function SweepCard({ o, project }: { o: Optimizer; project: Project }) {
           <thead><tr><th>{t('sw.vol')}</th><th class="n">{t('k.costPerPkg')}</th><th class="n">{t('k.laborCost')}</th><th class="n">{t('k.cptPct')}</th><th class="n">P90</th><th class="n">{t('k.otH')}</th><th class="n">{t('sw.pending')}</th><th class="n">{t('sw.meets')}</th></tr></thead>
           <tbody>{rows.map(r => (
             <tr class={r === max ? 'active' : ''}><td>{r.pct} %</td><td class="n">{nf(m(r, 'costPerPkg'), 3)}</td><td class="n">{nf(m(r, 'laborCost'))}</td><td class="n">{pc(m(r, 'cptPct'))}</td>
-              <td class={'n ' + (m(r, 'timeP90') > 24 * 60 ? 'ko' : '')}>{hrs(m(r, 'timeP90'))}</td><td class="n">{nf(m(r, 'otH'), 1)}</td><td class={'n ' + (m(r, 'unfinished') > 0 ? 'ko' : '')}>{nf(m(r, 'unfinished'))}</td>
+              <td class={'n ' + (m(r, 'timeP90') > GOAL.p90MaxMin ? 'ko' : '')}>{hrs(m(r, 'timeP90'))}</td><td class="n">{nf(m(r, 'otH'), 1)}</td><td class={'n ' + (m(r, 'unfinished') > 0 ? 'ko' : '')}>{nf(m(r, 'unfinished'))}</td>
               <td class="n">{r.ok ? '✓' : '✗'} {r.meets}/{r.runs.length}</td></tr>))}</tbody>
         </table></div>
       </>}
