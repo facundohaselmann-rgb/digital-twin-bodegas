@@ -1,9 +1,11 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { SimResult, Sample } from '../../engine/simulate';
 import { PROCESSES, type PlanBackground, type Project, type Warehouse } from '../../model/types';
 import { LayoutEditor } from './LayoutEditor';
 import { ZonePanel } from './ZonePanel';
 import type { Kpis } from '../../engine/kpis';
+import { GOAL } from '../../engine/optimize';
 import type { KpiSummaries } from './ScenariosTab';
 import type { Section } from './ConfigTab';
 import { DAY, fmtHM, hm } from '../../model/time';
@@ -17,6 +19,12 @@ function nearestSample(s: Sample[], tt: number): Sample | null {
   let lo = 0, hi = s.length - 1;
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m].t <= tt) lo = m; else hi = m - 1; }
   return s[lo];
+}
+
+/** Interruptor que se recuerda entre sesiones (indicadores abiertos, panel de avance). */
+function useFlag(key: string): [boolean, () => void] {
+  const [on, setOn] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch { return false; } });
+  return [on, () => { setOn(!on); try { localStorage.setItem(key, on ? '0' : '1'); } catch { /* ignorar */ } }];
 }
 
 function activeShifts(w: Warehouse, tt: number): string[] {
@@ -41,15 +49,17 @@ export function PlanTab(props: Props) {
   return props.edit ? <LayoutEditor plan={props.plan} onProject={props.onProject} say={props.say} onClose={() => props.setEdit(false)} /> : <PlanView {...props} />;
 }
 
-/** Indicadores de la semana en un desplegable: cerrado ocupa una línea; abierto muestra el cambio frente a la corrida anterior (el impacto del último ajuste). */
-function KpiBar({ k, prevK, rep }: { k: Kpis; prevK: Kpis | null; rep: KpiSummaries | null }) {
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem('dtw-kpis') === '1'; } catch { return false; } });
-  const items: { key: keyof Kpis; label: string; val: string; sub: string; scale: number; unit: string; dec: number; better: -1 | 0 | 1 }[] = [
-    { key: 'costPerPkg', label: t('k.costPerPkg'), val: nf(k.costPerPkg, 3) + ' USD', sub: rep ? t('kpi.ci', { ci: nf(rep.costPerPkg.ci, 3) }) : t('kpi.oneRun'), scale: 1, unit: ' USD', dec: 3, better: -1 },
-    { key: 'cptPct', label: t('k.cptPct'), val: nf(k.cptPct * 100, 1) + ' %', sub: t('kpi.cptSub'), scale: 100, unit: ' pp', dec: 1, better: 1 },
-    { key: 'timeMean', label: t('kpi.time'), val: nf(k.timeMean / 60, 1) + ' h', sub: 'P90 ' + nf(k.timeP90 / 60, 1) + ' h', scale: 1 / 60, unit: ' h', dec: 1, better: -1 },
-    { key: 'util', label: t('k.util'), val: nf(k.util * 100, 1) + ' %', sub: t('kpi.utilSub'), scale: 100, unit: ' pp', dec: 1, better: 0 },
-    { key: 'otH', label: t('k.otH'), val: nf(k.otH, 1) + ' h', sub: t('kpi.otSub'), scale: 1, unit: ' h', dec: 1, better: -1 },
+/** Barra única del plano: indicadores como fichas (CPT y P90 en verde o naranja según la meta) y, a la derecha, la reproducción.
+    Al tocar las fichas se abre el detalle con el cambio frente a la corrida anterior (el impacto del último ajuste). */
+function KpiBar({ k, prevK, rep, children }: { k: Kpis; prevK: Kpis | null; rep: KpiSummaries | null; children: ComponentChildren }) {
+  const [open, toggle] = useFlag('dtw-kpis');
+  const meets = (ok: boolean, v: number) => (Number.isFinite(v) ? (ok ? 'good' : 'bad') : '');
+  const items: { key: keyof Kpis; label: string; val: string; sub: string; scale: number; unit: string; dec: number; better: -1 | 0 | 1; chip: string; chipVal?: string; tone?: string }[] = [
+    { key: 'costPerPkg', label: t('k.costPerPkg'), chip: t('chip.cost'), val: nf(k.costPerPkg, 3) + ' USD', sub: rep ? t('kpi.ci', { ci: nf(rep.costPerPkg.ci, 3) }) : t('kpi.oneRun'), scale: 1, unit: ' USD', dec: 3, better: -1 },
+    { key: 'cptPct', label: t('k.cptPct'), chip: t('k.cptPct'), tone: meets(k.cptPct >= GOAL.cptMin, k.cptPct), val: nf(k.cptPct * 100, 1) + ' %', sub: t('kpi.cptSub'), scale: 100, unit: ' pp', dec: 1, better: 1 },
+    { key: 'timeMean', label: t('kpi.time'), chip: 'P90', chipVal: nf(k.timeP90 / 60, 1) + ' h', tone: meets(k.timeP90 <= GOAL.p90MaxMin, k.timeP90), val: nf(k.timeMean / 60, 1) + ' h', sub: 'P90 ' + nf(k.timeP90 / 60, 1) + ' h', scale: 1 / 60, unit: ' h', dec: 1, better: -1 },
+    { key: 'util', label: t('k.util'), chip: t('k.util'), val: nf(k.util * 100, 1) + ' %', sub: t('kpi.utilSub'), scale: 100, unit: ' pp', dec: 1, better: 0 },
+    { key: 'otH', label: t('k.otH'), chip: t('k.otH'), val: nf(k.otH, 1) + ' h', sub: t('kpi.otSub'), scale: 1, unit: ' h', dec: 1, better: -1 },
   ];
   const delta = (it: typeof items[number]) => {
     if (!prevK || !Number.isFinite(prevK[it.key]) || !Number.isFinite(k[it.key])) return null;
@@ -59,25 +69,32 @@ function KpiBar({ k, prevK, rep }: { k: Kpis; prevK: Kpis | null; rep: KpiSummar
     return { txt: (d > 0 ? '▲ +' : '▼ −') + nf(Math.abs(d), it.dec) + it.unit, cls };
   };
   return (
-    <details class="kpibar" open={open} onToggle={e => { const o = (e.currentTarget as HTMLDetailsElement).open; setOpen(o); try { localStorage.setItem('dtw-kpis', o ? '1' : '0'); } catch { /* ignorar */ } }}>
-      <summary>
-        <b>{t('kpi.title')}</b>
-        {items.map(it => <span>{it.label} <b>{it.val}</b></span>)}
-        <span class="chev" aria-hidden="true">▾</span>
-      </summary>
-      <div class="kpigrid">
+    <div class="planbar">
+      <div class="pb-row">
+        <button class={'chips' + (open ? ' open' : '')} aria-expanded={open} aria-controls="kpigrid" title={t('kpi.more')} onClick={toggle}>
+          {items.map(it => <span class={'chip ' + (it.tone ?? '')}>{it.chip} <b>{it.chipVal ?? it.val}</b>{it.tone && <span class="sr">{t(it.tone === 'good' ? 'chip.ok' : 'chip.ko')}</span>}</span>)}
+          <span class="chev" aria-hidden="true">▾</span>
+        </button>
+        {children}
+      </div>
+      {open && <div class="kpigrid" id="kpigrid">
         {items.map(it => { const d = delta(it); return (
           <div class="stat"><div class="l">{it.label}</div><div class="v">{it.val}</div><div class="d">{it.sub}</div>
             {d && <div class={'delta ' + d.cls}>{d.txt} <span class="hint">{t('kpi.vsPrev')}</span></div>}</div>); })}
-      </div>
-    </details>
+      </div>}
+    </div>
   );
 }
 
 function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   const onEdit = () => setEdit(true);
   const [zone, setZone] = useState<string | null>(null);
+  const [side, setSide] = useState<'left' | 'right'>('right');
+  const [live, toggleLive] = useFlag('dtw-live');
+  const [leader, setLeader] = useState<{ d: string; x: number; y: number } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const floatRef = useRef<HTMLDivElement>(null);
   const ref = useRef<{ G: Geo; P: Player; fx: FxLayer; raf: number; last: number } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(15);
@@ -113,6 +130,33 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     svgRef.current?.querySelectorAll('.zhit.sel').forEach(e => e.classList.remove('sel'));
     if (zone) svgRef.current?.querySelector(`.zhit[data-zone="${CSS.escape(zone)}"]`)?.classList.add('sel');
   }, [zone, r, plan]);
+  /* línea guía del panel a la zona, en escalones; se rehace si cambia el tamaño */
+  useEffect(() => {
+    const st = stageRef.current;
+    if (!zone || !st) { setLeader(null); return; }
+    const calc = () => {
+      const z = svgRef.current?.querySelector(`.zhit[data-zone="${CSS.escape(zone)}"]`), p = floatRef.current;
+      if (!z || !p) return setLeader(null);
+      const S = st.getBoundingClientRect(), Z = z.getBoundingClientRect(), P = p.getBoundingClientRect();
+      const right = side === 'right', x1 = (right ? P.left : P.right) - S.left, x2 = (right ? Z.right : Z.left) - S.left;
+      // recta si la mitad de la zona cae a la altura del panel; si no, baja pegada al panel
+      const y2 = Z.top + Z.height / 2 - S.top, y1 = Math.min(Math.max(y2, P.top - S.top + 26), P.bottom - S.top - 26);
+      // si el panel tapa el borde de la zona no hay por dónde pasar la línea
+      if (right ? x2 > x1 - 12 : x2 < x1 + 12) return setLeader(null);
+      const mx = x1 + (right ? -12 : 12);
+      setLeader({ d: `M${x1} ${y1}H${mx}V${y2}H${x2}`, x: x2, y: y2 });
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(st);
+    return () => ro.disconnect();
+  }, [zone, side, r, plan]);
+  /* el panel se abre del lado contrario a la zona para no taparla */
+  const pick = (e: MouseEvent) => {
+    const z = (e.target as Element).closest('[data-zone]'), st = stageRef.current;
+    if (z && st) { const Z = z.getBoundingClientRect(), S = st.getBoundingClientRect(); setSide(Z.left + Z.width / 2 > S.left + S.width / 2 ? 'left' : 'right'); }
+    setZone(z ? z.getAttribute('data-zone') : null);
+  };
 
   const pause = () => { const c = ref.current; if (c) cancelAnimationFrame(c.raf); setPlaying(false); publish(); };
   const play = () => {
@@ -140,6 +184,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input,select,textarea')) return;
       if (e.code === 'Space') { e.preventDefault(); playing ? pause() : play(); }
+      if (e.code === 'Escape') setZone(null);
     };
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
@@ -161,31 +206,32 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
 
   return (
     <>
-    <KpiBar k={k} prevK={prevK} rep={rep} />
-    <div class="simgrid">
-      <div class="card">
-        <div class="ctl">
-          <div class="clock">{dayLabel(tt)}</div>
+    <KpiBar k={k} prevK={prevK} rep={rep}>
+      <div class="pb-play">
+        <button class="btn pri" onClick={() => (playing ? pause() : play())}>{playing ? t('plan.pause') : t('plan.play')}</button>
+        <button class="btn" title={t('plan.reset')} aria-label={t('plan.reset')} onClick={() => seek(start)}>⟲</button>
+        <div class="pb-time">
+          <span class="clock">{dayLabel(tt)}</span>
           <span class={'phase ' + (phase === 'work' ? 'work' : phase === 'ot' ? 'ot' : '')}>{phase === 'work' ? shiftsNow.join(' + ') : t('phase.' + phase)}</span>
-          <button class="btn pri" onClick={() => (playing ? pause() : play())}>{playing ? t('plan.pause') : t('plan.play')}</button>
-          <button class="btn" title={t('plan.reset')} onClick={() => seek(start)}>⟲</button>
-          <select value={speed} onChange={e => setSpeed(+e.currentTarget.value)}>{SPEEDS.map(s => <option value={s}>{t('plan.speed', { n: s })}</option>)}</select>
-          <input type="range" class="slider" min={0} max={end} step={1} value={tt} onInput={e => seek(+e.currentTarget.value)} />
-          <button class="btn" onClick={() => seek(end)}>{t('plan.end')}</button>
-          <button class="btn" onClick={() => { pause(); onEdit(); }}>{t('ed.open')}</button>
         </div>
-        <div class="daybar">{[0, 1, 2, 3, 4, 5, 6].map(d => <button class={Math.floor(tt / DAY) === d ? 'on' : ''} onClick={() => seek(d * DAY + start % DAY)}>{t('d' + d)}</button>)}</div>
-        <div class="planwrap"><svg ref={svgRef} id="plan" xmlns="http://www.w3.org/2000/svg" onClick={e => { const z = (e.target as Element).closest('[data-zone]'); setZone(z ? z.getAttribute('data-zone') : null); }} /></div>
-        <div class="legend">
-          <span><i style={{ background: 'var(--orange)' }} />{t('plan.legendRv')}</span>
-          <span><i style={{ background: 'var(--green)' }} />{t('plan.legendDir')}</span>
-          <span><i style={{ border: '1.5px dashed var(--muted)' }} />{t('plan.legendClosed')}</span>
-          <span class="hint">{t('plan.clickZone')}</span>
+        <div class="track">
+          <input type="range" class="slider" min={0} max={end} step={1} value={tt} aria-label={t('plan.time')} onInput={e => seek(+e.currentTarget.value)} />
+          <div class="ticks">{[0, 1, 2, 3, 4, 5, 6].map(d =>
+            <button class={Math.floor(tt / DAY) === d ? 'on' : ''} style={{ left: `${(d * DAY / end) * 100}%`, width: `${(DAY / end) * 100}%` }} onClick={() => seek(d * DAY + start % DAY)}>{t('d' + d)}</button>)}</div>
         </div>
+        <select value={speed} aria-label={t('plan.speedL')} onChange={e => setSpeed(+e.currentTarget.value)}>{SPEEDS.map(s => <option value={s}>{t('plan.speed', { n: s })}</option>)}</select>
+        <button class="btn" onClick={() => seek(end)}>{t('plan.end')}</button>
+        <button class="btn" onClick={() => { pause(); onEdit(); }}>{t('ed.open')}</button>
       </div>
-      <div class="side">
-        {zone && <ZonePanel zone={zone} w={w} r={r} onClose={() => setZone(null)} onGoConfig={onGoConfig} />}
-        {!zone && <>
+    </KpiBar>
+    <div class="stage" ref={stageRef}>
+      <div class="planwrap"><svg ref={svgRef} id="plan" xmlns="http://www.w3.org/2000/svg" onClick={pick} /></div>
+      {zone && <>
+        <div class={'float ' + side} ref={floatRef}><ZonePanel zone={zone} w={w} r={r} onClose={() => setZone(null)} onGoConfig={onGoConfig} /></div>
+        {leader && <svg class="leader" aria-hidden="true"><path d={leader.d} /><circle cx={leader.x} cy={leader.y} r="4" /></svg>}
+      </>}
+      {!zone && <button class={'btn sm livebtn' + (live ? ' on' : '')} aria-expanded={live} onClick={toggleLive}>{t('live.toggle')}</button>}
+      {!zone && live && <div class="float right live">
         <div class="card">
           <h2>{t('live.title')}</h2>
           {S && <>
@@ -207,8 +253,13 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
               <div class="pbar"><i style={{ width: `${smp?.duty[p] ? (smp.busy[p] / smp.duty[p]) * 100 : 0}%` }} /></div></div>
           ))}
         </div>
-        </>}
-      </div>
+      </div>}
+    </div>
+    <div class="legend">
+      <span><i style={{ background: 'var(--orange)' }} />{t('plan.legendRv')}</span>
+      <span><i style={{ background: 'var(--green)' }} />{t('plan.legendDir')}</span>
+      <span><i style={{ border: '1.5px dashed var(--muted)' }} />{t('plan.legendClosed')}</span>
+      <span class="hint">{t('plan.clickZone')}</span>
     </div>
     </>
   );

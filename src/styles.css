@@ -33,7 +33,20 @@ h3{font-size:14px;font-weight:700;margin-bottom:4px}
 .sidebar .btn{background:transparent;color:#fff;border-color:rgba(222,222,224,.45)}
 .sidebar .btn:hover{border-color:#fff}
 .sidebar nav{display:flex;flex-direction:column;gap:2px}
-.sidebar nav button{border:0;background:none;color:#fff;text-align:left;padding:11px 12px;border-radius:8px;cursor:pointer;font-size:15px}
+.sidebar nav button{border:0;background:none;color:#fff;text-align:left;padding:11px 12px;border-radius:8px;cursor:pointer;font-size:15px;display:flex;align-items:center;gap:10px}
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.railbtn{margin-left:auto;border:0;background:none;color:var(--pale);padding:6px;border-radius:8px;cursor:pointer;display:flex}
+.railbtn:hover{color:#fff;background:rgba(222,222,224,.12)}
+/* menú plegado (solo en Plano y simulación): franja de íconos de 52 px */
+.app.rail{grid-template-columns:52px minmax(0,1fr)}
+.app.rail .sidebar{padding:14px 6px;gap:14px}
+.app.rail .sidebar .logo{flex-direction:column;padding:0;gap:8px}
+.app.rail .sidebar .logo svg{width:26px;height:26px}
+.app.rail .railbtn{margin:0}
+.app.rail .sidebar .logo b,.app.rail .sidebar .logo small,.app.rail .proj,.app.rail .filebar,.app.rail .side-foot{display:none}
+.app.rail .sidebar nav button{justify-content:center;padding:10px 0}
+.app.rail .sidebar nav span,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.app.rail~.toast{left:calc(50% + 26px)}
 .sidebar nav button:hover{background:rgba(222,222,224,.12)}
 .sidebar nav button.on{background:var(--green);color:var(--black);font-weight:700}
 .subnav{display:flex;flex-direction:column;gap:1px;margin:-12px 0 0 18px;padding-left:12px;border-left:2px solid rgba(222,222,224,.35)}
@@ -67,40 +80,59 @@ main{padding:20px 28px 40px;max-width:1600px}
 .toast{position:fixed;bottom:18px;left:calc(50% + 124px);transform:translateX(-50%) translateY(20px);background:var(--shady);color:#fff;padding:9px 16px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:50;max-width:70vw}
 .toast.on{opacity:1;transform:translateX(-50%)}
 
-/* indicadores de la semana (desplegable, solo en Plano y simulación) */
-.kpibar{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:14px}
-.kpibar summary{list-style:none;display:flex;align-items:center;gap:22px;padding:12px 16px;cursor:pointer;font-size:13px;color:var(--text-2);flex-wrap:wrap}
-.kpibar summary::-webkit-details-marker{display:none}
-.kpibar summary b{color:var(--text)}
-.kpibar summary>b{font-size:12px;letter-spacing:1.5px;text-transform:uppercase}
-.kpibar .chev{margin-left:auto;transition:transform .15s}
-.kpibar[open] .chev{transform:rotate(180deg)}
-.kpibar[open] summary{border-bottom:1px solid var(--line)}
-.kpigrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:14px 16px}
+/* barra única del plano: indicadores como fichas y reproducción */
+.planbar{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+.pb-row{display:flex;align-items:center;gap:10px 16px;padding:10px 12px;flex-wrap:wrap}
+.chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;border:0;background:none;padding:2px;border-radius:8px;cursor:pointer;text-align:left}
+.chip{font-size:12.5px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--line);border-radius:20px;padding:3px 10px;white-space:nowrap}
+.chip b{color:var(--text);font-variant-numeric:tabular-nums}
+.chip.good{background:var(--green-l);border-color:var(--zone-b)}
+.chip.good b{color:var(--green-d)}
+.chip.bad{background:var(--orange-l);border-color:var(--zone-ob)}
+.chip.bad b{color:var(--orange-d)}
+.chips .chev{color:var(--muted);transition:transform .15s;padding:0 4px}
+.chips.open .chev{transform:rotate(180deg)}
+.pb-play{display:flex;align-items:center;gap:8px;flex:1 1 640px;min-width:0}
+.pb-time{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:150px}
+.pb-time .clock{font-size:17px;min-width:0}
+.track{flex:1;min-width:180px;padding-top:4px}
+.track .slider{width:100%;display:block;min-width:0}
+/* los días alineados con el recorrido del cursor del deslizador (8 px a cada lado) */
+.ticks{position:relative;height:20px;margin:0 8px}
+.ticks button{position:absolute;top:0;height:18px;border:0;border-left:1px solid var(--line);background:none;font-size:11px;color:var(--muted);cursor:pointer;border-radius:0 4px 4px 0}
+.ticks button:hover{color:var(--text);background:var(--surface-2)}
+.ticks button.on{color:var(--green-d);font-weight:700;background:var(--green-l)}
+.kpigrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:12px;border-top:1px solid var(--line)}
 .delta{font-size:12.5px;font-weight:700;margin-top:4px}
 .delta.up{color:var(--good)}
 .delta.down{color:var(--bad)}
 #fx{pointer-events:none}
 
-/* simulación */
-.simgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
-@media (max-width:1100px){.simgrid{grid-template-columns:minmax(0,1fr)}}
+/* simulación: el plano a todo el ancho y los paneles flotando encima */
+.stage{position:relative;display:flex;flex-direction:column;min-height:540px}
+.float{position:absolute;top:12px;width:310px;max-height:calc(100% - 24px);overflow-y:auto;z-index:5;display:flex;flex-direction:column;gap:10px;border-radius:12px}
+.float.right{right:12px}
+.float.left{left:12px}
+.float .card{box-shadow:0 10px 28px rgba(39,39,38,.18)}
+.float.live{top:52px;max-height:calc(100% - 64px)}
+.livebtn{position:absolute;top:12px;right:12px;z-index:5;box-shadow:0 4px 12px rgba(39,39,38,.12)}
+.livebtn.on{background:var(--shady);color:#fff}
+.leader{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible}
+.leader path{fill:none;stroke:var(--muted);stroke-width:1.5}
+.leader circle{fill:var(--muted)}
 .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 .clock{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;min-width:130px}
 .phase{font-size:12px;padding:3px 10px;border-radius:20px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-2)}
 .phase.work{background:var(--green-l);border-color:var(--zone-b);color:var(--green-d)}
 .phase.ot{background:var(--bad-l);border-color:#f5b1a6;color:var(--bad)}
 .slider{flex:1;min-width:160px;accent-color:var(--green)}
-.daybar{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
-.daybar button{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:2px 10px;font-size:12px;cursor:pointer;color:var(--text-2)}
-.daybar button.on{background:var(--green-l);border-color:var(--zone-b);color:var(--green-d)}
 select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 8px}
 .planwrap{background:var(--floor);border:1px solid var(--line);border-radius:10px;overflow-x:auto;overflow-y:hidden}
+.stage>.planwrap{flex:1;display:flex;align-items:center}
 #plan{width:100%;height:auto;display:block}
 @media (max-width:760px){#plan{min-width:880px}}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--text-2);margin-top:8px}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:5px}
-.side{display:flex;flex-direction:column;gap:12px}
 .kv{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;font-size:12.5px;gap:8px}
 .kv b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pbar{height:5px;background:var(--line-2);border-radius:3px;margin:2px 0 6px;overflow:hidden}
