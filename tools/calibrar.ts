@@ -4,7 +4,7 @@
    2. Simula esa bodega y compara con lo real en las semanas de calibración y en la de validación.
    El CSV no se guarda en el repositorio: solo los números agregados. */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { awbArrivals, boxMix, departures, departureSlots, groupData, inboundProgram, packages, parseTime, parseTracking, realKpis, type Pack, type RealKpis, type TrackRow } from '../src/calib/tracking';
+import { awbArrivals, boxMix, departures, departureSlots, groupData, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type Pack, type RealKpis, type TrackRow } from '../src/calib/tracking';
 import { jamaicaFrom, type JamaicaData } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
@@ -33,6 +33,12 @@ const all = packages(parseTracking(readFileSync(FILE, 'utf8')));
 const inP = ([a, b]: number[]) => (p: Pack) => p.w3 >= a && p.w3 < b;
 const cal = all.filter(inP(CAL)), val = all.filter(inP(VAL));
 const arr = awbArrivals(all, PRE_MIN), deps = departures(all, groupOf, MIN_DEP);
+/* Kingston Branch: los carteros salen a las 8:30 de lunes a viernes. El RC-0 de la tarde en los datos es un error de proceso:
+   la salida real de esos paquetes es el primer retiro de las 8:30 después de su RC-0 */
+const MON_FRI = [true, true, true, true, true, false, false], PICKUP = 8 * 60 + 30;
+const pickups = Array.from({ length: Math.ceil((VAL[1] - CAL[0]) / 1440) + 3 }, (_, i) => CAL[0] + i * 1440).filter(t => weekday(t) < 5).map(t => t + PICKUP);
+deps.set(BRANCH, pickups);
+const exitOf = (p: Pack, g: string) => (g === BRANCH ? pickups.find(t => t >= p.rc0! - 30) : p.rc0);
 const depsIn = ([a, b]: number[]) => new Map([...deps].map(([g, l]) => [g, l.filter(t => t >= a && t < b + 2 * 1440)]));
 
 const groups = groupData(cal, groupOf, MIN_SVC), mix = boxMix(cal);
@@ -47,9 +53,9 @@ const data: JamaicaData = {
   groups: groups.map(g => ({ ...g, dest: g.name === BRANCH ? 'branch' : 'stageout', reverify: g.name !== BRANCH,
     outbound: g.name === BRANCH ? [] : slots(g.name).map(s => ({ days: s.days, arrival: fmtHM(s.time - LOAD_WINDOW) })) })),
   routes: { count: Math.min(60, groups.find(g => g.name === BRANCH)?.services.length ?? 1),
-    windows: slots(BRANCH).map(s => ({ name: s.time < 13 * 60 ? 'Mañana' : 'Tarde', days: s.days, first: fmtHM(s.time), everyMin: 0 })) },
+    windows: [{ name: 'Mañana', days: MON_FRI, first: fmtHM(PICKUP), everyMin: 0 }] },
 };
-const real = { cal: realKpis(cal, arr, depsIn(CAL), groupOf, WEEKS, 240), val: realKpis(val, arr, depsIn(VAL), groupOf, 1, 240) };
+const real = { cal: realKpis(cal, arr, depsIn(CAL), groupOf, WEEKS, 240, exitOf), val: realKpis(val, arr, depsIn(VAL), groupOf, 1, 240, exitOf) };
 writeFileSync(new URL('../src/model/jamaica.json', import.meta.url), JSON.stringify(data, null, 1) + '\n');
 
 /* comparación: MAT con lo derivado, promedio de RUNS corridas; la validación usa las llegadas reales de su semana */

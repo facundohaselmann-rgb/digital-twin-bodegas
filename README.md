@@ -57,19 +57,24 @@ La bodega de Jamaica se arma con los eventos de Tracking de noviembre de 2026: l
 npm run calibrar -- Eventos_tracking_JM.csv
 ```
 
-- **De los datos:** llegadas por AWB (hora = primer escaneo menos 2 h cuando no hay WI-2), grupos y servicios con su %, salidas de cada grupo (los RC-0 de 20 o más paquetes en el mismo minuto, a la mañana y a la tarde), perfil del paquete por grupo, paquetes por caja (CN35) y sueltos.
-- **Grupos:** Kingston Branch = Jadeke's Rentals + E-Parcel Quick, con retiros a las 8:35 y 18:50; St. Ann va a Ocho Rios Branch; Trelawny, Hanover y Montego Bay a Montego Bay Branch; Isacar a Mandeville Branch; Tara; Shipeast Couriers.
+- **De los datos:** llegadas por AWB (hora = su primer escaneo menos 2 h; el WI-2 se carga en bloque y no sirve como hora de llegada), grupos y servicios con su %, salidas de cada grupo (los RC-0 de 20 o más paquetes en el mismo minuto, a la mañana y a la tarde), perfil del paquete por grupo, paquetes por caja (CN35) y sueltos.
+- **Grupos:** Kingston Branch = Jadeke's Rentals + E-Parcel Quick; St. Ann va a Ocho Rios Branch; Trelawny, Hanover y Montego Bay a Montego Bay Branch; Isacar a Mandeville Branch; Tara; Shipeast Couriers.
+- **Kingston Branch:** el RC-0 se hace al llenar el canasto y los carteros salen a las 8:30 de lunes a viernes. El RC-0 de la tarde en los datos es un error de proceso, así que la salida real de cada paquete es el primer retiro de las 8:30 después de su RC-0.
 - **Operación:** un turno de 8 a 18 h de lunes a viernes; después, horas extra. El sorting de rutas (LM-1) va al ritmo del WI-3.
-- **Ajuste:** con los tiempos de catálogo, 3 personas al 110 % es lo que mejor reproduce las dos semanas a la vez. El cronometraje dirá si son más personas con tiempos más lentos.
+- **Ajuste:** 4 personas (1 en desconsolidación, 2 en sorting, 1 en reverificación) al 75 % de los tiempos de catálogo es lo que mejor reproduce las dos semanas a la vez. El cronometraje dirá si los tiempos reales son esos.
 
 | Indicador | Real, calibración | MAT | Real, validación (23/11) | MAT |
 |---|---|---|---|---|
-| Paquetes por semana | 9.075 | 8.827 (−3 %) | 4.817 | 4.818 (0 %) |
-| Llegada → salida, media | 13,5 h | 11,0 h (−18 %) | 18,0 h | 15,9 h (−12 %) |
-| Llegada → salida, P90 | 20,7 h | 23,4 h (+13 %) | 29,3 h | 29,5 h (+1 %) |
-| CPT a tiempo (a la salida) | 82,1 % | 77,1 % (−6 %) | 47,2 % | 61,4 % (+30 %) |
+| Paquetes por semana | 9.075 | 8.564 (−6 %) | 4.817 | 4.818 (0 %) |
+| Llegada → salida, media | 24,2 h | 20,5 h (−15 %) | 25,6 h | 20,3 h (−21 %) |
+| Llegada → salida, P90 | 45,4 h | 30,6 h (−33 %) | 43,8 h | 38,3 h (−13 %) |
+| CPT a tiempo (a la salida) | 92,2 % | 80,7 % (−12 %) | 42,8 % | 69,7 % (+63 %) |
 
-La salida es el RC-0 en Stage out y el retiro en Kingston Branch, donde Tracking pega el RC-0. La validación usa las llegadas reales de su semana. Lo que no se reproduce: el sorting después de las 18 h (21 % real contra 1 % en MAT), probablemente porque algunas llegadas son más tarde que el primer escaneo menos 2 h.
+MAT: utilización 45,5 % y 34,5 horas extra por semana. La salida es el RC-0 en Stage out y el retiro de las 8:30 en Kingston Branch. La validación usa las llegadas reales de su semana. Lo que no se reproduce:
+
+- **El P90 real es más largo:** en la realidad parte del trabajo pasa al día siguiente y los paquetes de Kingston (la mitad del volumen) que se terminan el viernes esperan al lunes a las 8:30. Kingston tiene un P90 real de 68 h; el resto de los grupos, de 20 a 23 h.
+- **El sorting después de las 18 h** (21 % real contra 3 % en MAT en calibración).
+- **La llegada:** probar con el primer escaneo menos 1 h o menos 30 min casi no cambia el ajuste, así que las 2 h se mantienen.
 
 ## Desarrollo
 

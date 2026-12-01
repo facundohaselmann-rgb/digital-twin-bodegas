@@ -26,15 +26,15 @@ describe('CSV de eventos de Tracking', () => {
     expect(ps.length).toBe(6);
     expect(ps.find(p => p.row.pk === 'P3')!.w2).toBeUndefined();
   });
-  it('llegada del AWB: primer WI-2 válido o primer WI-3 menos 2 h', () => {
+  it('llegada del AWB: su primer escaneo (WI-2 o WI-3) menos 2 h', () => {
     const a = awbArrivals(ps, 120);
-    expect(a.get('AWB1')).toBe(parseTime('02/11/2026 12:00'));
+    expect(a.get('AWB1')).toBe(parseTime('02/11/2026 10:00'));
     expect(a.get('AWB2')).toBe(parseTime('09/11/2026 12:00'));
   });
   it('programa de llegadas, salidas, grupos, cajas e indicadores reales', () => {
     const a = awbArrivals(ps, 120);
     const prog = inboundProgram(ps, a, from, 2);
-    expect(prog).toEqual([{ name: 'Lun 1', day: 0, arrival: 12 * 60, packages: 3, volumeVarPct: 0, timeVarMin: 0 }]);
+    expect(prog).toEqual([{ name: 'Lun 1', day: 0, arrival: 11 * 60, packages: 3, volumeVarPct: 0, timeVarMin: 85 }]); // 10:00 y 12:00
     const deps = departures(ps, gOf, 2);
     expect(deps.get('A')!.length).toBe(2);
     expect(departureSlots(deps.get('A')!, from, 2)).toEqual([{ days: [true, false, false, false, false, false, false], time: 18 * 60 }]);
@@ -46,8 +46,11 @@ describe('CSV de eventos de Tracking', () => {
     const k = realKpis(ps, a, deps, gOf, 2, 240);
     expect(k.pkgsPerWeek).toBe(3);
     expect(k.rc0ByDay[0]).toBe(3); // 5 despachados en 2 lunes = 2,5 → 3
-    expect(k.timeMean).toBe(6 * 60); // de las 12 a las 18
+    expect(k.timeMean).toBe(7.2 * 60); // 3 paquetes de 10 a 18 h y 2 de 12 a 18 h
     expect(k.cptPct).toBe(1);
     expect(k.sortAfter18Pct).toBeCloseTo(1 / 6);
+    const late = realKpis(ps, a, deps, gOf, 2, 240, p => p.rc0! + 60); // salida real 1 h después del RC-0 (retiro del cartero)
+    expect(late.timeMean).toBeCloseTo(8.2 * 60);
+    expect(late.cptPct).toBe(0);
   });
 });

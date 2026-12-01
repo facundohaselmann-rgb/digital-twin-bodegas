@@ -56,12 +56,10 @@ export function packages(rows: TrackRow[]): Pack[] {
   return out;
 }
 
-/** Llegada de cada AWB: su primer WI-2 válido o, sin WI-2, su primer WI-3 menos `preMin`. */
+/** Llegada de cada AWB: su primer escaneo (WI-2 o WI-3) menos `preMin`. El WI-2 no sirve solo: se carga en bloque y a veces después de empezar el sorting. */
 export function awbArrivals(ps: Pack[], preMin: number): Map<string, number> {
-  const w2 = new Map<string, number>(), w3 = new Map<string, number>(), a = new Map<string, number>();
-  const min = (m: Map<string, number>, k: string, t: number) => m.set(k, Math.min(m.get(k) ?? Infinity, t));
-  ps.forEach(p => { if (!p.row.awb) return; min(w3, p.row.awb, p.w3); if (p.w2 != null) min(w2, p.row.awb, p.w2); });
-  w3.forEach((t, k) => a.set(k, w2.get(k) ?? t - preMin));
+  const a = new Map<string, number>();
+  ps.forEach(p => { if (p.row.awb) a.set(p.row.awb, Math.min(a.get(p.row.awb) ?? Infinity, (p.w2 ?? p.w3) - preMin)); });
   return a;
 }
 
@@ -146,18 +144,20 @@ export function boxMix(ps: Pack[]): { boxesPct: number; pkgsPerBox: number } {
 }
 
 export interface RealKpis { pkgsPerWeek: number; rc0ByDay: number[]; timeMean: number; timeP90: number; cptPct: number; sortAfter18Pct: number }
-/** Indicadores reales comparables con los de MAT: llegada → RC-0 (media y P90), CPT a tiempo, despachados por día y sorting después de las 18 h. */
-export function realKpis(ps: Pack[], arr: Map<string, number>, deps: Map<string, number[]>, groupOf: (r: TrackRow) => string | null, weeks: number, leadMin: number): RealKpis {
+/** Indicadores reales comparables con los de MAT: llegada → salida (media y P90), CPT a tiempo, despachados por día y sorting después de las 18 h.
+    `exitOf`: cuándo dejó la bodega (por defecto, su RC-0). */
+export function realKpis(ps: Pack[], arr: Map<string, number>, deps: Map<string, number[]>, groupOf: (r: TrackRow) => string | null, weeks: number, leadMin: number,
+  exitOf: (p: Pack, g: string) => number | undefined = p => p.rc0): RealKpis {
   const rc0ByDay = new Array(7).fill(0), times: number[] = [];
   let onTime = 0, withCpt = 0;
   ps.forEach(p => {
     if (p.rc0 == null) return;
     rc0ByDay[weekday(p.rc0)] += 1 / weeks;
-    const a = arr.get(p.row.awb), g = groupOf(p.row);
-    if (a == null || !g) return;
-    times.push(p.rc0 - a);
+    const a = arr.get(p.row.awb), g = groupOf(p.row), out = g ? exitOf(p, g) : undefined;
+    if (a == null || !g || out == null) return;
+    times.push(out - a);
     const cpt = (deps.get(g) ?? []).find(t => t >= a + leadMin);
-    if (cpt != null) { withCpt++; if (p.rc0 <= cpt + 1) onTime++; }
+    if (cpt != null) { withCpt++; if (out <= cpt + 1) onTime++; }
   });
   return { pkgsPerWeek: Math.round(ps.length / weeks), rc0ByDay: rc0ByDay.map(Math.round), timeMean: mean(times), timeP90: p90(times), cptPct: withCpt ? onTime / withCpt : NaN,
     sortAfter18Pct: ps.filter(p => tod(p.w3) >= 18 * 60).length / Math.max(1, ps.length) };

@@ -364,13 +364,13 @@ describe('Jamaica calibrada con Tracking', () => {
   it('un turno de 8 a 18 h de lunes a viernes con horas extra, y los grupos de los datos', () => {
     expect(w.shifts.map(s => [s.start, s.end, s.days.filter(Boolean).length, s.overtimeHours])).toEqual([['08:00', '18:00', 5, 4]]);
     expect(w.groups.map(g => g.name)).toEqual(['Kingston Branch', 'Montego Bay Branch', 'Mandeville Branch', 'Tara', 'Ocho Rios Branch', 'Shipeast Couriers']);
-    expect(w.routes.windows.map(v => v.name)).toEqual(['Mañana', 'Tarde']);
+    expect(w.routes.windows.map(v => [v.name, v.first])).toEqual([['Mañana', '08:30']]); // los carteros salen a las 8:30
     expect(w.times.branchSort).toEqual(w.times.sort); // LM-1 al ritmo del WI-3
   });
-  it('despacha todo, con horas extra, y el CPT de salida queda cerca del real (82 %, promedio de 5 semanas)', () => {
+  it('despacha todo, con horas extra, y el CPT de salida queda entre los reales (promedio de 5 semillas)', () => {
     expect(r.totals.unfinished).toBe(0);
     expect(r.shifts[0].otMin).toBeGreaterThan(0);
-    // varía mucho entre semanas (como en la realidad: 82 % en calibración, 47 % en la semana del 23/11)
+    // varía mucho entre semanas (como en la realidad: 92 % en calibración, 43 % en la semana del 23/11)
     const cpt = [1, 2, 3, 4, 5].reduce((a, k) => a + simulate(w, { seed: k, log: false }).exit.cptPct / 5, 0);
     expect(cpt).toBeGreaterThan(0.6);
     expect(cpt).toBeLessThan(0.95);

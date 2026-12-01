@@ -128,10 +128,10 @@ export function jamaicaFrom(d: JamaicaData): Warehouse {
       stations: { sort: 4, reverify: 2, branch: 2 },
     },
     shifts: [{ id: uid('t'), name: 'Turno día', days: [...MON_FRI] as Days, start: '08:00', end: '18:00',
-      // calibrado con npm run calibrar: con los tiempos de catálogo, 3 personas al 110 % es lo que mejor reproduce las semanas de calibración
+      // calibrado con npm run calibrar: con los tiempos de catálogo, 4 personas al 75 % es lo que mejor reproduce calibración y validación
       // y de validación; descarga, rutas y carga las cubren entre ellas. El cronometraje dirá si son más personas con tiempos más lentos
-      breaks: [{ start: '12:30', minutes: 30 }], productivityPct: 110, costPerHour: 5, night: false, overtimeHours: 4,
-      staff: staff({ decon: 1, sort: 1, reverify: 1 }) }],
+      breaks: [{ start: '12:30', minutes: 30 }], productivityPct: 75, costPerHour: 5, night: false, overtimeHours: 4,
+      staff: staff({ decon: 1, sort: 2, reverify: 1 }) }],
     outboundLoadWindowMin: 60,
     volumePct: 100,
     costs: { overtimeMultiplier: 1.5, relabelUsd: 0.05, fixed: defaultFixedCosts() },

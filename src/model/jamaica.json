@@ -20,7 +20,7 @@
     false
    ],
    "arrival": "12:31",
-   "packages": 1523,
+   "packages": 1563,
    "volumeVarPct": 60,
    "timeVarMin": 111
   },
@@ -35,10 +35,10 @@
     false,
     false
    ],
-   "arrival": "14:00",
-   "packages": 1235,
+   "arrival": "12:37",
+   "packages": 1268,
    "volumeVarPct": 90,
-   "timeVarMin": 128
+   "timeVarMin": 177
   },
   {
    "name": "Mar 1",
@@ -51,10 +51,10 @@
     false,
     false
    ],
-   "arrival": "12:48",
-   "packages": 1287,
-   "volumeVarPct": 63,
-   "timeVarMin": 73
+   "arrival": "11:03",
+   "packages": 936,
+   "volumeVarPct": 85,
+   "timeVarMin": 66
   },
   {
    "name": "Mar 2",
@@ -67,10 +67,10 @@
     false,
     false
    ],
-   "arrival": "14:46",
-   "packages": 740,
-   "volumeVarPct": 90,
-   "timeVarMin": 118
+   "arrival": "13:22",
+   "packages": 1343,
+   "volumeVarPct": 50,
+   "timeVarMin": 104
   },
   {
    "name": "Mié 1",
@@ -84,7 +84,7 @@
     false
    ],
    "arrival": "12:12",
-   "packages": 458,
+   "packages": 469,
    "volumeVarPct": 55,
    "timeVarMin": 89
   },
@@ -100,25 +100,9 @@
     false
    ],
    "arrival": "14:15",
-   "packages": 353,
-   "volumeVarPct": 87,
-   "timeVarMin": 71
-  },
-  {
-   "name": "Mié 3",
-   "days": [
-    false,
-    false,
-    true,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "14:33",
-   "packages": 337,
+   "packages": 272,
    "volumeVarPct": 90,
-   "timeVarMin": 76
+   "timeVarMin": 45
   },
   {
    "name": "Jue 1",
@@ -132,7 +116,7 @@
     false
    ],
    "arrival": "11:02",
-   "packages": 1569,
+   "packages": 1610,
    "volumeVarPct": 57,
    "timeVarMin": 73
   },
@@ -148,7 +132,7 @@
     false
    ],
    "arrival": "12:45",
-   "packages": 437,
+   "packages": 449,
    "volumeVarPct": 87,
    "timeVarMin": 179
   },
@@ -164,7 +148,7 @@
     false
    ],
    "arrival": "11:37",
-   "packages": 836,
+   "packages": 858,
    "volumeVarPct": 90,
    "timeVarMin": 143
   },
@@ -180,7 +164,7 @@
     false
    ],
    "arrival": "12:58",
-   "packages": 300,
+   "packages": 307,
    "volumeVarPct": 87,
    "timeVarMin": 50
   }
@@ -528,20 +512,6 @@
    {
     "name": "Mañana",
     "days": [
-     false,
-     true,
-     false,
-     true,
-     true,
-     false,
-     false
-    ],
-    "first": "08:35",
-    "everyMin": 0
-   },
-   {
-    "name": "Tarde",
-    "days": [
      true,
      true,
      true,
@@ -550,7 +520,7 @@
      false,
      false
     ],
-    "first": "18:50",
+    "first": "08:30",
     "everyMin": 0
    }
   ]
