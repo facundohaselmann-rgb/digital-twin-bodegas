@@ -1,5 +1,6 @@
 import { autoLayout, DEFAULT_TRAVEL } from './layout';
-import { STAFFED, type Days, type Returns, type ProcessKey, type Project, type SortingGroup, type Warehouse, type Shift, type InboundTruck, type Tri, type TimeKey, type Sorter, type FixedCost, type Discrepancies, type Scenario, type SortingType } from './types';
+import jamaicaData from './jamaica.json';
+import { STAFFED, type Days, type Destination, type LoadMix, type PackageProfile, type Returns, type ProcessKey, type Project, type SortingGroup, type Warehouse, type Shift, type InboundTruck, type Tri, type TimeKey, type Sorter, type FixedCost, type Discrepancies, type Scenario, type SortingType } from './types';
 
 let counter = 0;
 export function uid(prefix = 'id'): string {
@@ -84,15 +85,71 @@ function group(name: string, share: number, reverify: boolean, dest: 'stageout' 
   };
 }
 
-/** Plantilla basada en la bodega de Jamaica (presentación original). Los valores
-    de volumen, tiempos, dotación y costos son supuestos estándar editables. */
+/** Datos de Jamaica calculados con los eventos de Tracking (npm run calibrar): llegadas, grupos, salidas y perfil. */
+export interface JamaicaData {
+  fuente: string;
+  packageProfile: PackageProfile;
+  inbound: { name: string; days: boolean[]; arrival: string; packages: number; volumeVarPct: number; timeVarMin: number }[];
+  mix: LoadMix; pkgsPerBox: number;
+  groups: { name: string; sharePct: number; dest: Destination; reverify: boolean; services: { name: string; weight: number }[];
+    outbound: { days: boolean[]; arrival: string }[]; profile: PackageProfile | null }[];
+  routes: { count: number; windows: { name: string; days: boolean[]; first: string; everyMin: number }[] };
+}
+const MON_FRI: Days = [true, true, true, true, true, false, false];
+
+/** Jamaica calibrada: la operación real de noviembre de 2026 (un turno de 8 a 18 h de lunes a viernes; después, horas extra). */
 export function jamaicaWarehouse(): Warehouse {
-  return withLayout(jamaicaBase());
+  return jamaicaFrom(jamaicaData as JamaicaData);
 }
 /** Dibuja la disposición por defecto para los grupos de la bodega. */
 function withLayout(w: Warehouse): Warehouse { w.layout = autoLayout(w); return w; }
 
-function jamaicaBase(): Warehouse {
+export function jamaicaFrom(d: JamaicaData): Warehouse {
+  const days = (x: boolean[]) => [...x] as Days;
+  const times = structuredClone(DEFAULT_TIMES);
+  times.branchSort = structuredClone(times.sort); // el sorting de rutas (LM-1) va al mismo ritmo que el escaneo WI-3
+  return withLayout({
+    id: uid('w'),
+    name: 'Jamaica',
+    country: 'Jamaica',
+    notes: d.fuente,
+    seed: 1,
+    packageProfile: { ...d.packageProfile },
+    inbound: d.inbound.map(i => ({ id: uid('i'), name: i.name, days: days(i.days), arrival: i.arrival, packages: i.packages, mix: { ...d.mix },
+      pkgsPerBox: d.pkgsPerBox, pkgsPerUld: 150, volumeVarPct: i.volumeVarPct, timeVarMin: i.timeVarMin })),
+    groups: d.groups.map(g => ({ id: uid('g'), name: g.name, confirmed: true, sharePct: g.sharePct, reverify: g.reverify, dest: g.dest,
+      services: g.services.map(v => ({ id: uid('s'), name: v.name, confirmed: true, weight: v.weight })),
+      outbound: g.outbound.map(o => ({ id: uid('o'), days: days(o.days), arrival: o.arrival })), profile: g.profile ? { ...g.profile } : null })),
+    routes: { count: d.routes.count, windows: d.routes.windows.map(v => ({ id: uid('v'), name: v.name, days: days(v.days), first: v.first, everyMin: v.everyMin })) },
+    times,
+    capacity: {
+      basketPkgs: 60, basketLiters: 500, containerPkgs: 150, containerLiters: 1500,
+      stageOutSlots: 6, truckM3: 18, truckKg: 3500,
+      stations: { sort: 4, reverify: 2, branch: 2 },
+    },
+    shifts: [{ id: uid('t'), name: 'Turno día', days: [...MON_FRI] as Days, start: '08:00', end: '18:00',
+      // calibrado con npm run calibrar: con los tiempos de catálogo, 4 personas al 75 % es lo que mejor reproduce calibración y validación
+      // y de validación; descarga, rutas y carga las cubren entre ellas. El cronometraje dirá si son más personas con tiempos más lentos
+      breaks: [{ start: '12:30', minutes: 30 }], productivityPct: 75, costPerHour: 5, night: false, overtimeHours: 4,
+      staff: staff({ decon: 1, sort: 2, reverify: 1 }) }],
+    outboundLoadWindowMin: 60,
+    volumePct: 100,
+    costs: { overtimeMultiplier: 1.5, relabelUsd: 0.05, fixed: defaultFixedCosts() },
+    sorting: { type: 'manual', sorter: structuredClone(DEFAULT_SORTER) },
+    hospital: { exceptionPct: 1.5, relabelPct: 75 },
+    multiskill: { bufferMin: 10, changeMin: 2, priority: [...STAFFED] },
+    cptLeadMin: 240,
+    discrepancies: structuredClone(DEFAULT_DISCREPANCIES),
+    replicas: 20,
+    layout: null,
+    travel: structuredClone(DEFAULT_TRAVEL),
+    returns: defaultReturns(d.pkgsPerBox),
+  });
+}
+
+/** Bodega de referencia con dos turnos y valores de catálogo (la plantilla de Jamaica anterior a la calibración); base de los modelos y de las pruebas del motor. */
+export function referenceWarehouse(): Warehouse { return withLayout(referenceBase()); }
+function referenceBase(): Warehouse {
   const inbound: InboundTruck[] = [
     { id: uid('i'), name: 'Aduana AM', days: [...MON_SAT] as Days, arrival: '07:30', packages: 2000,
       mix: { boxes: 70, uld: 20, loose: 10 }, pkgsPerBox: 60, pkgsPerUld: 150, volumeVarPct: 10, timeVarMin: 30 },
@@ -109,7 +166,7 @@ function jamaicaBase(): Warehouse {
   ];
   return {
     id: uid('w'),
-    name: 'Jamaica',
+    name: 'Referencia',
     country: 'Jamaica',
     notes: '',
     seed: 1,
@@ -150,7 +207,7 @@ function jamaicaBase(): Warehouse {
 
 /** Bodega mínima para empezar desde cero. */
 export function blankWarehouse(): Warehouse {
-  const w = jamaicaWarehouse();
+  const w = referenceBase();
   w.name = 'Nueva bodega';
   w.country = '';
   w.inbound = [w.inbound[0]];
@@ -163,7 +220,7 @@ export function blankWarehouse(): Warehouse {
 
 /** Bodega modelo genérica: todas las funciones activas y sorting con Pick to Light. Valores supuestos editables. */
 export function modelWarehouse(): Warehouse {
-  const w = jamaicaBase();
+  const w = referenceBase();
   const truck = (name: string, arrival: string, packages: number, boxes: number, uld: number, loose: number): InboundTruck =>
     ({ id: uid('i'), name, days: [...MON_SAT] as Days, arrival, packages, mix: { boxes, uld, loose }, pkgsPerBox: 50, pkgsPerUld: 160, volumeVarPct: 10, timeVarMin: 30 });
   const two = (g: SortingGroup, second: string): SortingGroup => { g.outbound.push({ id: uid('o'), days: [...MON_SAT] as Days, arrival: second }); return g; };
@@ -197,7 +254,7 @@ export function modelWarehouse(): Warehouse {
 
 /** Modelo chico: sorting manual con PDA, un camión por día y un solo turno de 08:00 a 16:00. Valores supuestos editables. */
 export function manualSmallWarehouse(): Warehouse {
-  const w = jamaicaBase();
+  const w = referenceBase();
   return withLayout({
     ...w,
     id: uid('w'), name: 'Modelo manual chico', country: '', notes: 'Plantilla genérica chica: sorting manual con PDA y un turno.',

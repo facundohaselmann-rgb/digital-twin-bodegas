@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { awbArrivals, boxMix, departures, departureSlots, groupData, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday } from '../src/calib/tracking';
+
+// lunes 2 y 9 de noviembre de 2026: un AWB por lunes; 3 paquetes por semana del grupo A, que salen juntos a las 18:00
+const H = 'tracking_number;evento;fecha_hora;usuario;provider;provider_service;awb;cn35;container_box_code;manifest_code;peso_kg;largo_cm;ancho_cm;alto_cm';
+const pk = (id: string, d: number, prov: string, svc: string, awb: string, cn: string, kg: string, w2: string | null, w3: string, rc0: string | null) => [
+  w2 && `${id};WI-2;${d}/11/2026 ${w2};U0000;${prov};${svc};${awb};${cn};;;${kg};30;20;10`,
+  `${id};WI-3;${d}/11/2026 ${w3};U0000;${prov};${svc};${awb};${cn};;;${kg};30;20;10`,
+  rc0 && `${id};RC-0;${d}/11/2026 ${rc0};U0000;${prov};${svc};${awb};;;;;;;`,
+].filter(Boolean).join('\n');
+const CSV = [H,
+  pk('P1', 2, 'A', 'Ruta 1', 'AWB1', 'C1', '1.0', '12:00', '13:00', '18:00'),
+  pk('P2', 2, 'A', 'Ruta 1', 'AWB1', 'C1', '2.0', null, '13:10', '18:00'),
+  pk('P3', 2, 'A', 'Ruta 2', 'AWB1', '', '3.0', '15:00', '13:20', '18:00'), // WI-2 después del WI-3: se ignora
+  pk('P4', 9, 'A', 'Ruta 1', 'AWB2', 'C2', '1.0', null, '14:00', '18:00'),
+  pk('P5', 9, 'A', 'Ruta 1', 'AWB2', 'C2', '1.0', null, '14:10', '18:00'),
+  pk('P6', 9, 'A', 'Ruta 2', 'AWB2', 'C2', '1.0', null, '18:30', null), // sin RC-0 (quedó en la bodega)
+].join('\n');
+
+describe('CSV de eventos de Tracking', () => {
+  const rows = parseTracking(CSV), ps = packages(rows), from = parseTime('02/11/2026 00:00'), gOf = () => 'A';
+  it('lee el formato de Tracking (punto y coma, fecha dd/mm/aaaa)', () => {
+    expect(rows.length).toBe(13);
+    expect(weekday(parseTime('02/11/2026 10:00'))).toBe(0); // lunes
+    expect(parseTime('2026-11-02 10:00')).toBe(parseTime('02/11/2026 10:00'));
+    expect(ps.length).toBe(6);
+    expect(ps.find(p => p.row.pk === 'P3')!.w2).toBeUndefined();
+  });
+  it('llegada del AWB: su primer escaneo (WI-2 o WI-3) menos 2 h', () => {
+    const a = awbArrivals(ps, 120);
+    expect(a.get('AWB1')).toBe(parseTime('02/11/2026 10:00'));
+    expect(a.get('AWB2')).toBe(parseTime('09/11/2026 12:00'));
+  });
+  it('programa de llegadas, salidas, grupos, cajas e indicadores reales', () => {
+    const a = awbArrivals(ps, 120);
+    const prog = inboundProgram(ps, a, from, 2);
+    expect(prog).toEqual([{ name: 'Lun 1', day: 0, arrival: 11 * 60, packages: 3, volumeVarPct: 0, timeVarMin: 85 }]); // 10:00 y 12:00
+    const deps = departures(ps, gOf, 2);
+    expect(deps.get('A')!.length).toBe(2);
+    expect(departureSlots(deps.get('A')!, from, 2)).toEqual([{ days: [true, false, false, false, false, false, false], time: 18 * 60 }]);
+    const g = groupData(ps, gOf, 1)[0];
+    expect(g.sharePct).toBe(100);
+    expect(g.services).toEqual([{ name: 'Ruta 1', weight: 66.7 }, { name: 'Ruta 2', weight: 33.3 }]); // % del grupo
+    expect(g.profile!.weightKg).toBe(1.5);
+    expect(boxMix(ps)).toEqual({ boxesPct: 83, pkgsPerBox: 3 }); // 5 de 6 en cajas, 2 cajas (C1 con 2, C2 con 3)
+    const k = realKpis(ps, a, deps, gOf, 2, 240);
+    expect(k.pkgsPerWeek).toBe(3);
+    expect(k.rc0ByDay[0]).toBe(3); // 5 despachados en 2 lunes = 2,5 → 3
+    expect(k.timeMean).toBe(7.2 * 60); // 3 paquetes de 10 a 18 h y 2 de 12 a 18 h
+    expect(k.cptPct).toBe(1);
+    expect(k.sortAfter18Pct).toBeCloseTo(1 / 6);
+    const late = realKpis(ps, a, deps, gOf, 2, 240, p => p.rc0! + 60); // salida real 1 h después del RC-0 (retiro del cartero)
+    expect(late.timeMean).toBeCloseTo(8.2 * 60);
+    expect(late.cptPct).toBe(0);
+  });
+});

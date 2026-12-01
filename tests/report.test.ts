@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jamaicaWarehouse, modelWarehouse } from '../src/model/defaults';
+import { referenceWarehouse, modelWarehouse } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 import { kpis, summarize, KPI_KEYS } from '../src/engine/kpis';
@@ -7,7 +7,7 @@ import { conclusion } from '../src/report/conclusion';
 import { setLang } from '../src/i18n';
 import type { KpiSummaries } from '../src/ui/tabs/ScenariosTab';
 
-const run = (w = jamaicaWarehouse()) => { normalize(w); const r = simulate(w, { log: false }); return { w, r, k: kpis(r, w) }; };
+const run = (w = referenceWarehouse()) => { normalize(w); const r = simulate(w, { log: false }); return { w, r, k: kpis(r, w) }; };
 const sum = (v: Partial<Record<string, number>>): KpiSummaries => Object.fromEntries(KPI_KEYS.map(k => [k, summarize([v[k] ?? 0, v[k] ?? 0])])) as KpiSummaries;
 
 describe('conclusión automática del reporte', () => {
@@ -19,8 +19,9 @@ describe('conclusión automática del reporte', () => {
     expect(c).toMatch(/No hacen falta horas extra/);
     expect(c).toMatch(/El CPT se cumple/);
   });
-  it('nombra el único grupo que pierde el CPT (Sur en la bodega Modelo)', () => {
-    const { r, k } = run(modelWarehouse());
+  it('nombra el único grupo que pierde el CPT (Sur en la bodega Modelo, sin horas extra para su camión de las 22 h)', () => {
+    const w = modelWarehouse(); w.shifts[1].overtimeHours = 0;
+    const { r, k } = run(w);
     expect(conclusion(k, r, null)).toMatch(/El CPT se pierde en el grupo Sur \(\d+,\d %\); el resto de los grupos cumple/);
   });
   it('dotación al límite y horas extra', () => {

@@ -62,7 +62,7 @@ await pg.click('nav button:nth-child(2)'); await pg.waitForTimeout(400); await s
 // horas trabajadas por puesto: el total del turno coincide con las horas ocupadas de la tabla por turno
 const ph = pg.locator('.card:has(h2:text-is("Horas trabajadas por puesto"))');
 const phRows = await ph.locator('tbody tr').count();
-await ph.locator('.seg button:nth-child(2)').click();
+if (await ph.locator('.seg button').count()) await ph.locator('.seg button:nth-child(2)').click(); // con un solo turno no hay selector
 const phDay = await ph.locator('tfoot th.n').textContent();
 const shiftBusy = await pg.locator('.card:has(h2:text-is("Por turno")) table').first().locator('tbody tr:first-child td:nth-child(4)').textContent();
 console.log('horas por puesto:', phRows, 'puestos · turno día', phDay, '· tabla por turno', shiftBusy, 'h');
@@ -71,17 +71,17 @@ await pg.click('nav button:nth-child(4)'); await pg.waitForTimeout(300);
 const sections = await pg.locator('.subnav button').count();
 if (sections !== 9) errs.push('Configuración debería tener 9 secciones: ' + sections);
 await pg.click('.subnav button:nth-child(4)'); await pg.waitForTimeout(300); await shot('config.png');
-// editar dotación del turno día (sorting = 1), verificar que se re-simula y deshacer
+// editar dotación del turno día (una persona más en sorting), verificar que se re-simula y deshacer
 const before = await pg.evaluate(() => document.querySelector('.runinfo')?.textContent);
 const inp = pg.locator('.shift').first().locator('.staffgrid input').nth(2);
-const v0 = await inp.inputValue();
-await inp.fill('1'); await inp.press('Tab');
+const v0 = await inp.inputValue(), v1s = String(+v0 + 1);
+await inp.fill(v1s); await inp.press('Tab');
 await pg.waitForFunction(b => document.querySelector('.runinfo')?.textContent !== b, before, { timeout: 10000 });
 await pg.click('.topbar button:has-text("↶")'); await pg.waitForTimeout(400);
 const v1 = await pg.locator('.shift').first().locator('.staffgrid input').nth(2).inputValue();
-console.log('deshacer: sorting', v0, '→ 1 →', v1);
+console.log('deshacer: sorting', v0, '→', v1s, '→', v1);
 if (v1 !== v0) errs.push('deshacer no volvió al valor anterior');
-await inp.fill('1'); await inp.press('Tab'); await pg.waitForTimeout(300);
+await inp.fill(v1s); await inp.press('Tab'); await pg.waitForTimeout(300);
 // plano: desplegable de indicadores y panel de zona
 await pg.click('nav button:nth-child(1)'); await pg.waitForSelector('#plan g#fx', { state: 'attached' });
 await pg.click('.planbar .chips'); await pg.waitForTimeout(200);
@@ -149,9 +149,10 @@ await pg.click('nav button:nth-child(1)'); await pg.waitForTimeout(500); await s
 pg.on('dialog', d => d.accept(d.type() === 'prompt' ? (/meters|metros/.test(d.message()) ? '40' : '1') : undefined));
 await pg.click('.pb-play button:has-text("✎")');
 await pg.waitForSelector('#layout');
-const firstDist = () => pg.evaluate(() => document.querySelectorAll('.edfoot table')[1]?.querySelector('tbody tr td:nth-child(3)')?.textContent);
+// Montego Bay pasa por reverificación (Kingston Branch no, y su distancia es «—»); zona y fila se buscan por nombre
+const firstDist = () => pg.evaluate(() => [...document.querySelectorAll('.edfoot table')[1].querySelectorAll('tbody tr')].find(r => r.querySelector('td')?.textContent === 'Montego Bay Branch')?.querySelector('td:nth-child(3)')?.textContent);
 const d0 = await firstDist();
-const z = await pg.locator('#layout .ez.k-group rect:not(.hd)').first().boundingBox();
+const z = await pg.locator('#layout .ez.k-group:has-text("Montego Bay Branch") rect:not(.hd)').first().boundingBox();
 const run0 = await pg.evaluate(() => document.querySelector('.runinfo')?.textContent);
 await pg.mouse.move(z.x + z.width / 2, z.y + z.height / 2); await pg.mouse.down();
 await pg.mouse.move(z.x + z.width / 2 - 60, z.y + z.height / 2 + 4, { steps: 5 }); await pg.mouse.up();

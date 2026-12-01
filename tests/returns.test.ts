@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { jamaicaWarehouse } from '../src/model/defaults';
+import { referenceWarehouse } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { nextProcess, simulate } from '../src/engine/simulate';
 import { syncLayout } from '../src/model/layout';
 import type { ProcessKey, Warehouse } from '../src/model/types';
 
-const run = (f: (w: Warehouse) => void = () => undefined) => { const w = jamaicaWarehouse(); f(w); normalize(w); return { w, r: simulate(w, { log: false }) }; };
+const run = (f: (w: Warehouse) => void = () => undefined) => { const w = referenceWarehouse(); f(w); normalize(w); return { w, r: simulate(w, { log: false }) }; };
 
 describe('retornos', () => {
   const { w, r } = run();
@@ -70,7 +70,7 @@ describe('baja prioridad', () => {
 
 describe('layout con retornos', () => {
   it('una disposición de 50 × 25 m suma estantería, retornos y puerta RT-2, y crece para contenerlas', () => {
-    const w = jamaicaWarehouse();
+    const w = referenceWarehouse();
     w.layout!.zones = w.layout!.zones.filter(z => z.kind !== 'shelf' && z.kind !== 'returns' && z.kind !== 'rt2Door');
     w.layout!.heightM = 25;
     syncLayout(w);

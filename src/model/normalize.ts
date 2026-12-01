@@ -162,7 +162,7 @@ export function normalize(w: Warehouse): Warning[] {
     s.productivityPct = num(s.productivityPct, 100, 10, 200);
     s.costPerHour = num(s.costPerHour, 0, 0, 1000);
     s.night = !!s.night;
-    s.overtimeHours = s.night ? num(s.overtimeHours, 0, 0, 24) : 0;
+    s.overtimeHours = num(s.overtimeHours, 0, 0, 24);
     const st = (s.staff ?? {}) as Record<ProcessKey, number>;
     PROCESSES.forEach(p => (st[p] = int(st[p], 0, 0, 1000)));
     st.returns = 0; // sin personal fijo

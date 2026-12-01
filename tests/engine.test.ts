@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Deque, percentile } from '../src/engine/core';
 import { nextProcess, simulate } from '../src/engine/simulate';
-import { jamaicaWarehouse, modelWarehouse } from '../src/model/defaults';
+import { jamaicaWarehouse, referenceWarehouse, modelWarehouse } from '../src/model/defaults';
 import { computeCost, kpis, summarize } from '../src/engine/kpis';
 import { normalize } from '../src/model/normalize';
 import { WEEK } from '../src/model/time';
 
-const base = () => { const w = jamaicaWarehouse(); normalize(w); return w; };
+const base = () => { const w = referenceWarehouse(); normalize(w); return w; };
 
 describe('core', () => {
   it('Deque mantiene orden FIFO y crece', () => {
@@ -24,7 +24,7 @@ describe('core', () => {
   });
 });
 
-describe('simulación semanal — plantilla Jamaica', () => {
+describe('simulación semanal — bodega de referencia (dos turnos)', () => {
   const w = base();
   const r = simulate(w);
 
@@ -318,7 +318,7 @@ describe('escala', () => {
 
 describe('paquetes sin terminar', () => {
   it('cuentan fuera de CPT y con su espera en el P90 (sin turno noche quedan miles pendientes)', () => {
-    const w = jamaicaWarehouse();
+    const w = referenceWarehouse();
     Object.keys(w.shifts[1].staff).forEach(p => { w.shifts[1].staff[p as keyof typeof w.shifts[1]['staff']] = 0; });
     normalize(w);
     const r = simulate(w, { log: false });
@@ -333,9 +333,46 @@ describe('paquetes sin terminar', () => {
 describe('CPT de Branch', () => {
   it('un paquete de Branch que llega a RC-0 después de su retiro cuenta tarde', () => {
     // sin tiempo esperado de procesamiento, el CPT es el primer retiro de las 08:00: lo del camión de las 07:30 no llega
-    const w = jamaicaWarehouse(); w.cptLeadMin = 0; normalize(w);
+    const w = referenceWarehouse(); w.cptLeadMin = 0; normalize(w);
     const r = simulate(w, { log: false }), br = r.groups.find(g => g.dest === 'branch')!;
     expect(br.cpt.late).toBeGreaterThan(0);
     expect(br.cpt.pct).toBeLessThan(1);
+  });
+});
+
+describe('horas extra para cargar el camión', () => {
+  // un solo turno de 06 a 14 h y un camión que llega a las 15 h: sin horas extra nadie lo carga; con horas extra, se quedan a cargarlo
+  const run = (ot: number) => {
+    const w = referenceWarehouse();
+    w.shifts[1].days = [false, false, false, false, false, false, false];
+    w.shifts[0].overtimeHours = ot;
+    w.groups.filter(g => g.dest === 'stageout').forEach(g => g.outbound.forEach(o => (o.arrival = '15:00')));
+    normalize(w);
+    return simulate(w, { log: false });
+  };
+  it('sin horas extra, el camión de después de hora se va vacío; con horas extra, sale cargado', () => {
+    expect(run(0).outbound.filter(o => o.day < 6).every(o => o.units === 0)).toBe(true);
+    const r = run(3);
+    expect(r.outbound.filter(o => o.day < 6).some(o => o.units > 0)).toBe(true);
+    expect(r.shifts[0].otMin).toBeGreaterThan(0);
+  });
+});
+
+describe('Jamaica calibrada con Tracking', () => {
+  const w = jamaicaWarehouse(); normalize(w);
+  const r = simulate(w, { log: false });
+  it('un turno de 8 a 18 h de lunes a viernes con horas extra, y los grupos de los datos', () => {
+    expect(w.shifts.map(s => [s.start, s.end, s.days.filter(Boolean).length, s.overtimeHours])).toEqual([['08:00', '18:00', 5, 4]]);
+    expect(w.groups.map(g => g.name)).toEqual(['Kingston Branch', 'Montego Bay Branch', 'Mandeville Branch', 'Tara', 'Ocho Rios Branch', 'Shipeast Couriers']);
+    expect(w.routes.windows.map(v => [v.name, v.first])).toEqual([['Mañana', '08:30']]); // los carteros salen a las 8:30
+    expect(w.times.branchSort).toEqual(w.times.sort); // LM-1 al ritmo del WI-3
+  });
+  it('despacha todo, con horas extra, y el CPT de salida queda entre los reales (promedio de 5 semillas)', () => {
+    expect(r.totals.unfinished).toBe(0);
+    expect(r.shifts[0].otMin).toBeGreaterThan(0);
+    // varía mucho entre semanas (como en la realidad: 92 % en calibración, 43 % en la semana del 23/11)
+    const cpt = [1, 2, 3, 4, 5].reduce((a, k) => a + simulate(w, { seed: k, log: false }).exit.cptPct / 5, 0);
+    expect(cpt).toBeGreaterThan(0.6);
+    expect(cpt).toBeLessThan(0.95);
   });
 });
