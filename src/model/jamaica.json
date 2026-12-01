@@ -1,0 +1,558 @@
+{
+ "fuente": "Eventos de Tracking de Jamaica, semanas del 2, 9 y 16/11/2026 (27224 paquetes)",
+ "packageProfile": {
+  "weightKg": 1.4,
+  "lengthCm": 38,
+  "widthCm": 25,
+  "heightCm": 13,
+  "variationPct": 60
+ },
+ "inbound": [
+  {
+   "name": "Lun 1",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "12:31",
+   "packages": 1523,
+   "volumeVarPct": 60,
+   "timeVarMin": 111
+  },
+  {
+   "name": "Lun 2",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "14:00",
+   "packages": 1235,
+   "volumeVarPct": 90,
+   "timeVarMin": 128
+  },
+  {
+   "name": "Mar 1",
+   "days": [
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "12:48",
+   "packages": 1287,
+   "volumeVarPct": 63,
+   "timeVarMin": 73
+  },
+  {
+   "name": "Mar 2",
+   "days": [
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "14:46",
+   "packages": 740,
+   "volumeVarPct": 90,
+   "timeVarMin": 118
+  },
+  {
+   "name": "Mié 1",
+   "days": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "12:12",
+   "packages": 458,
+   "volumeVarPct": 55,
+   "timeVarMin": 89
+  },
+  {
+   "name": "Mié 2",
+   "days": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "14:15",
+   "packages": 353,
+   "volumeVarPct": 87,
+   "timeVarMin": 71
+  },
+  {
+   "name": "Mié 3",
+   "days": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "14:33",
+   "packages": 337,
+   "volumeVarPct": 90,
+   "timeVarMin": 76
+  },
+  {
+   "name": "Jue 1",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "11:02",
+   "packages": 1569,
+   "volumeVarPct": 57,
+   "timeVarMin": 73
+  },
+  {
+   "name": "Jue 2",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "12:45",
+   "packages": 437,
+   "volumeVarPct": 87,
+   "timeVarMin": 179
+  },
+  {
+   "name": "Vie 1",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "11:37",
+   "packages": 836,
+   "volumeVarPct": 90,
+   "timeVarMin": 143
+  },
+  {
+   "name": "Vie 2",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "12:58",
+   "packages": 300,
+   "volumeVarPct": 87,
+   "timeVarMin": 50
+  }
+ ],
+ "mix": {
+  "boxes": 83,
+  "uld": 0,
+  "loose": 17
+ },
+ "pkgsPerBox": 17,
+ "groups": [
+  {
+   "name": "Kingston Branch",
+   "sharePct": 55.1,
+   "services": [
+    {
+     "name": "St Catherine Generic - Route xx",
+     "weight": 18.2
+    },
+    {
+     "name": "Rest of St Catherine - Route 8",
+     "weight": 16.8
+    },
+    {
+     "name": "Kingston North East - Route 6",
+     "weight": 9.7
+    },
+    {
+     "name": "West Kingston - Route 3",
+     "weight": 9.4
+    },
+    {
+     "name": "East Kingston - Route 4",
+     "weight": 8.3
+    },
+    {
+     "name": "Central Kingston - Route 5",
+     "weight": 7
+    },
+    {
+     "name": "Kingston Generic",
+     "weight": 6.9
+    },
+    {
+     "name": "North Kingston - Route 1",
+     "weight": 6
+    },
+    {
+     "name": "South Kingston - Route 2",
+     "weight": 5.6
+    },
+    {
+     "name": "Kingston South West - Route 7",
+     "weight": 5.2
+    },
+    {
+     "name": "South Kingston - Route 2 A",
+     "weight": 3.3
+    },
+    {
+     "name": "East South Kingston - Route 9",
+     "weight": 2.7
+    },
+    {
+     "name": "Kingston",
+     "weight": 0.4
+    },
+    {
+     "name": "North Kingston - Route 1 A",
+     "weight": 0.3
+    },
+    {
+     "name": "Kng South West - Route 7 A",
+     "weight": 0.2
+    },
+    {
+     "name": "Portmore",
+     "weight": 0.1
+    }
+   ],
+   "profile": {
+    "weightKg": 1.4,
+    "lengthCm": 38,
+    "widthCm": 25,
+    "heightCm": 13,
+    "variationPct": 60
+   },
+   "dest": "branch",
+   "reverify": false,
+   "outbound": []
+  },
+  {
+   "name": "Montego Bay Branch",
+   "sharePct": 13.7,
+   "services": [
+    {
+     "name": "Montego Bay Route 10",
+     "weight": 71.5
+    },
+    {
+     "name": "Hanover Montego Bay - Route 16",
+     "weight": 14.6
+    },
+    {
+     "name": "Trelawny - Route 15",
+     "weight": 13.8
+    }
+   ],
+   "profile": {
+    "weightKg": 1.4,
+    "lengthCm": 38,
+    "widthCm": 26,
+    "heightCm": 13,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "07:34"
+    },
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "17:52"
+    }
+   ]
+  },
+  {
+   "name": "Mandeville Branch",
+   "sharePct": 12.6,
+   "services": [
+    {
+     "name": "Manchester - Route 11",
+     "weight": 45.5
+    },
+    {
+     "name": "St. Elizabeth - Route 12",
+     "weight": 28.6
+    },
+    {
+     "name": "Clarendon - Route 14",
+     "weight": 25.9
+    }
+   ],
+   "profile": {
+    "weightKg": 1.4,
+    "lengthCm": 38,
+    "widthCm": 25,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "07:32"
+    },
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "18:01"
+    }
+   ]
+  },
+  {
+   "name": "Tara",
+   "sharePct": 9.5,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.4,
+    "lengthCm": 39,
+    "widthCm": 25,
+    "heightCm": 13,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "07:34"
+    },
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "17:38"
+    }
+   ]
+  },
+  {
+   "name": "Ocho Rios Branch",
+   "sharePct": 5.6,
+   "services": [
+    {
+     "name": "ST. ANN - ROUTE 13",
+     "weight": 64.5
+    },
+    {
+     "name": "ST. ANN ROUTE 13",
+     "weight": 35.5
+    }
+   ],
+   "profile": {
+    "weightKg": 1.4,
+    "lengthCm": 38,
+    "widthCm": 25,
+    "heightCm": 13,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "07:33"
+    },
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "17:52"
+    }
+   ]
+  },
+  {
+   "name": "Shipeast Couriers",
+   "sharePct": 3.5,
+   "services": [
+    {
+     "name": "St. Thomas - Route 19",
+     "weight": 89.9
+    },
+    {
+     "name": "Portland - Route 20",
+     "weight": 10.1
+    }
+   ],
+   "profile": {
+    "weightKg": 1.3,
+    "lengthCm": 38,
+    "widthCm": 26,
+    "heightCm": 13,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false
+     ],
+     "arrival": "09:02"
+    },
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "18:03"
+    }
+   ]
+  }
+ ],
+ "routes": {
+  "count": 16,
+  "windows": [
+   {
+    "name": "Mañana",
+    "days": [
+     false,
+     true,
+     false,
+     true,
+     true,
+     false,
+     false
+    ],
+    "first": "08:35",
+    "everyMin": 0
+   },
+   {
+    "name": "Tarde",
+    "days": [
+     true,
+     true,
+     true,
+     true,
+     true,
+     false,
+     false
+    ],
+    "first": "18:50",
+    "everyMin": 0
+   }
+  ]
+ }
+}

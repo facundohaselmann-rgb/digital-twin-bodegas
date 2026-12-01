@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "node e2e/smoke.mjs"
+    "e2e": "node e2e/smoke.mjs",
+    "calibrar": "vite-node tools/calibrar.ts"
   },
   "dependencies": {
     "pdfjs-dist": "6.4.299",

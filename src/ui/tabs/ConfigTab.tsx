@@ -262,7 +262,7 @@ function ShiftsCard() {
             </div>
             <div class="frow" style={{ alignItems: 'flex-end' }}>
               <Check path={`shifts.${i}.night`} label={t('cfg.night')} />
-              <Field label={t('cfg.otHours')} hint={s.night ? t('cfg.otHint') : undefined}><Num path={`shifts.${i}.overtimeHours`} min={0} disabled={!s.night} /></Field>
+              <Field label={t('cfg.otHours')} hint={t('cfg.otHint')}><Num path={`shifts.${i}.overtimeHours`} min={0} /></Field>
             </div>
             <div class="brks">
               <span class="hint">{t('cfg.breaks')}:</span>

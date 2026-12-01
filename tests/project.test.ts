@@ -62,11 +62,11 @@ describe('archivo de proyecto', () => {
   it('la normalización corrige valores inválidos', () => {
     const w = jamaicaWarehouse();
     (w.inbound[0] as unknown as Record<string, unknown>).arrival = '99:99';
-    w.shifts[0].overtimeHours = 5; // turno día: no admite horas extra
+    w.shifts[0].overtimeHours = 99; // más de un día de horas extra: se limita a 24
     w.capacity.basketPkgs = -3;
     normalize(w);
     expect(w.inbound[0].arrival).toBe('08:00');
-    expect(w.shifts[0].overtimeHours).toBe(0);
+    expect(w.shifts[0].overtimeHours).toBe(24);
     expect(w.capacity.basketPkgs).toBe(1);
   });
 });

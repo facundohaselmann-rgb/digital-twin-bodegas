@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { autoLayout, distances, ensureLayout, fitPlan, syncLayout, zoneGap } from '../src/model/layout';
-import { jamaicaWarehouse, modelWarehouse, newProject, uid } from '../src/model/defaults';
+import { referenceWarehouse, modelWarehouse, newProject, uid } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 import { parseProject, serialize } from '../src/storage/project';
@@ -34,7 +34,7 @@ describe('layout', () => {
   });
 
   it('al cambiar los grupos se agregan y quitan zonas sin mover las dibujadas', () => {
-    const w = jamaicaWarehouse();
+    const w = referenceWarehouse();
     moveGroup(w, 3);
     const moved = w.layout!.zones.find(q => q.ref === w.groups[0].id && q.kind === 'group')!.x;
     w.groups[1].dest = 'branch';
@@ -48,7 +48,7 @@ describe('layout', () => {
 
 describe('plano de fondo y proyectos anteriores', () => {
   it('fijar la escala ajusta la bodega y escala las zonas de todos los escenarios', () => {
-    const p = newProject(jamaicaWarehouse());
+    const p = newProject(referenceWarehouse());
     const before = p.scenarios.map(s => structuredClone(s.warehouse.layout!.zones));
     const bg = { kind: 'image' as const, name: 'p.png', data: 'data:image/png;base64,', w: 1000, h: 500, scale: 0.05 };
     fitPlan(p, bg);
@@ -62,10 +62,10 @@ describe('plano de fondo y proyectos anteriores', () => {
   });
 
   it('un proyecto sin disposición pasa a 2 min + caminata al crearla; un valor propio se respeta', () => {
-    const w = jamaicaWarehouse(); w.layout = null; w.multiskill.changeMin = 5;
+    const w = referenceWarehouse(); w.layout = null; w.multiskill.changeMin = 5;
     expect(ensureLayout(w).zones.length).toBeGreaterThan(0);
     expect(w.multiskill.changeMin).toBe(2);
-    const v = jamaicaWarehouse(); v.layout = null; v.multiskill.changeMin = 4;
+    const v = referenceWarehouse(); v.layout = null; v.multiskill.changeMin = 4;
     ensureLayout(v);
     expect(v.multiskill.changeMin).toBe(4);
     v.multiskill.changeMin = 5;
@@ -75,7 +75,7 @@ describe('plano de fondo y proyectos anteriores', () => {
 });
 
 describe('traslados en la simulación', () => {
-  const run = (f: (w: Warehouse) => void) => { const w = jamaicaWarehouse(); f(w); normalize(w); return simulate(w, { log: false }); };
+  const run = (f: (w: Warehouse) => void) => { const w = referenceWarehouse(); f(w); normalize(w); return simulate(w, { log: false }); };
 
   it('sin layout no hay traslados (proyectos anteriores)', () => {
     const r = run(w => { w.layout = null; });
@@ -113,7 +113,7 @@ describe('traslados en la simulación', () => {
 
 describe('archivo de proyecto con layout', () => {
   it('un proyecto anterior a la iteración 4 se abre sin layout', () => {
-    const p = JSON.parse(serialize(newProject(jamaicaWarehouse())));
+    const p = JSON.parse(serialize(newProject(referenceWarehouse())));
     delete p.warehouse.layout; p.scenarios.forEach((s: { warehouse: Partial<Warehouse> }) => delete s.warehouse.layout);
     const q = parseProject(JSON.stringify(p));
     expect(q.warehouse.layout).toBeNull();
@@ -121,7 +121,7 @@ describe('archivo de proyecto con layout', () => {
   });
 
   it('el plano de fondo se valida al abrir', () => {
-    const p = newProject(jamaicaWarehouse());
+    const p = newProject(referenceWarehouse());
     p.plan = { kind: 'dxf', name: 'p.dxf', data: 'M0 0 L10 0 L10 5', w: 10, h: 5, scale: 1 };
     expect(parseProject(serialize(p)).plan).toEqual(p.plan);
     p.plan = { ...p.plan, data: 'M0 0"/><script>x</script>' };

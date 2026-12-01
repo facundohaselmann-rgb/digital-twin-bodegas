@@ -23,7 +23,7 @@ Cada cambio se vuelve a simular al instante y se puede deshacer (↶ o Ctrl+Z, h
 | Programa semanal de camiones de entrada | Días, hora, paquetes, mezcla de **cajas / ULD / sueltos**, paquetes por caja y por ULD, variación de volumen y de hora. Incluye generador rápido y vista semanal |
 | WI-2 | Cajas y ULD: al bajarse, para todos sus paquetes. Sueltos: al terminar la descarga del camión |
 | Turnos | Cantidad libre de turnos, días, horario (puede cruzar la medianoche), pausas, productividad %, costo hora, dotación por proceso |
-| Horas extra | Solo en el turno noche, por las horas que elijas. En los demás turnos el trabajo queda pendiente para el turno o día siguiente |
+| Horas extra | Cada turno puede quedarse después de hora, hasta las horas extra que le cargues, mientras haya trabajo. Con 0 horas extra el trabajo queda pendiente para el turno o día siguiente |
 | Perfil de paquete | Peso y medidas medios con variación, por bodega o por grupo de sorting |
 | Capacidades | Canastos, contenedores y camiones de salida se llenan por cantidad, volumen y peso. Estaciones de Scan 1, Scan 2 y sorting de rutas |
 | Procesos | Descarga → desconsolidación → sorting (Scan 1) → cierre de canastos por camión → reverificación (Scan 2) y contenedores → Stage out → carga en camiones de salida (RC-0) / Branch → rutas → carteros |
@@ -47,7 +47,29 @@ Cada cambio se vuelve a simular al instante y se puede deshacer (↶ o Ctrl+Z, h
 | Indicadores | Fichas con costo por paquete, CPT a tiempo, P90, utilización y horas extra; CPT y P90 en verde si cumplen la meta (≥ 95 % y ≤ 24 h) y en naranja si no. Al tocarlas se abre el detalle con cuánto cambió cada uno con el último cambio |
 | Resultados | Horas trabajadas por puesto (sin importar quién las hizo), por turno o en total, CPT a tiempo por grupo, tiempo WI-2 → RC-0 (media, P90, P95, P98), utilización y cambios de puesto por turno, hospital, sorter, pendiente al cierre de cada turno, camiones de entrada y salida, eventos de Tracking, gráficos semanales, exportación a CSV |
 
-Los valores por defecto (volúmenes, tiempos, dotación, costos) son **supuestos estándar editables**. La estructura de grupos y servicios viene de la operación de Jamaica.
+Los valores por defecto son **supuestos estándar editables**, salvo en Jamaica, que está calibrada con datos reales (abajo). Los tiempos estándar siguen siendo de catálogo hasta el cronometraje.
+
+## Calibración de Jamaica
+
+La bodega de Jamaica se arma con los eventos de Tracking de noviembre de 2026: las semanas del 2, 9 y 16/11 para calibrar y la del 23/11 para validar. El CSV no se guarda en el repositorio: solo los números agregados, en `src/model/jamaica.json`.
+
+```bash
+npm run calibrar -- Eventos_tracking_JM.csv
+```
+
+- **De los datos:** llegadas por AWB (hora = primer escaneo menos 2 h cuando no hay WI-2), grupos y servicios con su %, salidas de cada grupo (los RC-0 de 20 o más paquetes en el mismo minuto, a la mañana y a la tarde), perfil del paquete por grupo, paquetes por caja (CN35) y sueltos.
+- **Grupos:** Kingston Branch = Jadeke's Rentals + E-Parcel Quick, con retiros a las 8:35 y 18:50; St. Ann va a Ocho Rios Branch; Trelawny, Hanover y Montego Bay a Montego Bay Branch; Isacar a Mandeville Branch; Tara; Shipeast Couriers.
+- **Operación:** un turno de 8 a 18 h de lunes a viernes; después, horas extra. El sorting de rutas (LM-1) va al ritmo del WI-3.
+- **Ajuste:** con los tiempos de catálogo, 3 personas al 110 % es lo que mejor reproduce las dos semanas a la vez. El cronometraje dirá si son más personas con tiempos más lentos.
+
+| Indicador | Real, calibración | MAT | Real, validación (23/11) | MAT |
+|---|---|---|---|---|
+| Paquetes por semana | 9.075 | 8.827 (−3 %) | 4.817 | 4.818 (0 %) |
+| Llegada → salida, media | 13,5 h | 11,0 h (−18 %) | 18,0 h | 15,9 h (−12 %) |
+| Llegada → salida, P90 | 20,7 h | 23,4 h (+13 %) | 29,3 h | 29,5 h (+1 %) |
+| CPT a tiempo (a la salida) | 82,1 % | 77,1 % (−6 %) | 47,2 % | 61,4 % (+30 %) |
+
+La salida es el RC-0 en Stage out y el retiro en Kingston Branch, donde Tracking pega el RC-0. La validación usa las llegadas reales de su semana. Lo que no se reproduce: el sorting después de las 18 h (21 % real contra 1 % en MAT), probablemente porque algunas llegadas son más tarde que el primer escaneo menos 2 h.
 
 ## Desarrollo
 
@@ -59,6 +81,7 @@ npm run dev        # servidor local con recarga
 npm test           # tests del motor, i18n y archivos de proyecto
 npm run build      # genera dist/index.html (archivo único)
 npm run e2e        # prueba de humo en Chromium (la primera vez: npx playwright install chromium); CI también la corre
+npm run calibrar -- archivo.csv   # recalibra Jamaica con los eventos de Tracking
 ```
 
 Para publicar una versión, se copia `dist/index.html` a `releases/digital-twin-bodegas.html`. El CI (GitHub Actions) corre los tests y verifica que esa copia esté al día.
@@ -68,6 +91,7 @@ Para publicar una versión, se copia `dist/index.html` a `releases/digital-twin-
 ```
 src/
   model/      tipos (modelo de datos v2), plantillas, validación, utilidades de tiempo
+  calib/      lector de los eventos de Tracking (CSV) y armado de la bodega real para calibrar
   engine/     motor de eventos discretos (semanal), RNG, cola O(1), Web Workers en paralelo, optimizador de dotación
   plan/       plano SVG animado desde el layout, reproductor del log e importadores de plano (PDF, imagen, DXF)
   storage/    archivos de proyecto .dtwin (File System Access API) y autoguardado
@@ -76,6 +100,7 @@ src/
   ui/         interfaz (Preact): menú lateral, plano, resultados, escenarios, configuración y reporte
 tests/        tests con Vitest
 e2e/          prueba de humo con Playwright
+tools/        calibrar.ts: calibración de Jamaica (npm run calibrar)
 releases/     HTML listo para usar
 ```
 
@@ -95,5 +120,5 @@ Los CSV con datos de paquetes **no se suben a este repositorio** (están en `.gi
 - **Iteración 7 (esta versión):** optimización de dotación y barrido de volumen.
 - **Plano protagonista:** menú plegable, barra única de indicadores y reproducción, panel de zona flotante.
 - **Personal por puesto:** distintivo de personal por zona, ociosos en Personal ahora y horas trabajadas por puesto en Resultados.
-- **Iteración 8:** calibración con históricos (CSV), cuando lleguen los datos.
+- **Iteración 8:** calibración de Jamaica con los eventos de Tracking (`npm run calibrar`); horas extra para cualquier turno.
 - **En espera:** equipos limitados (si en alguna bodega se espera por transpaletas o carros), muros y pasillos (cuando haya planos reales), escenario de pico de varias semanas.

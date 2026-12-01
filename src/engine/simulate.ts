@@ -43,6 +43,8 @@ export interface SimResult {
   groups: GroupStat[];
   time: TimeStats;
   cpt: CptStat;
+  /** Hasta que el paquete deja la bodega: el RC-0 en Stage out y el retiro del cartero en Branch (para comparar con Tracking, que pega el RC-0 al retiro). */
+  exit: { time: TimeStats; cptPct: number };
   hospital: { in: number; relabeled: number; destroyed: number };
   /** customs: faltantes de aduana; missortFixed/missortUndetected: errores de sorting; postman*: faltantes en LM-1 (encontrados o siniestros). */
   discrepancies: { customs: number; missortFixed: number; missortUndetected: number; postman: number; postmanFound: number; losses: number };
@@ -64,7 +66,7 @@ export interface SimResult {
 
 /* ------------------------------------------------------------------ */
 /** res: ya no lo espera su camión de entrada (clasificado, en el hospital o fuera del flujo). */
-interface Pkg { ti: number; g: number; s: number; r: number; vol: number; kg: number; wi2: number; bi: number; nc: boolean; relabeled: boolean; bad: boolean; done: boolean; res: boolean }
+interface Pkg { ti: number; g: number; s: number; r: number; vol: number; kg: number; wi2: number; bi: number; nc: boolean; relabeled: boolean; bad: boolean; done: boolean; res: boolean; rc: boolean; out: boolean }
 interface Unit { pk: Pkg[]; sk: string | null; m3: number; kg: number }
 /** tr: minutos de traslado de la tarea (a productividad 100 %); m: metros recorridos. */
 interface Job { pk: number; base: () => number; tr?: number; m?: number; cust?: boolean; machine?: () => number; start?: () => void; done: () => void; cancelled?: boolean; started?: boolean; eq?: number; free?: boolean }
@@ -145,7 +147,9 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   /** ¿Faltan manos? (tareas que podrían empezar ya, menos quienes están libres o en camino) */
   const needsHelp = (P: Pool): boolean => P.idle.length + P.incoming < Math.min(P.q.length, Math.max(0, P.stations - P.stBusy)) + P.free.length;
   // retornos es de baja prioridad: no retiene a nadie en horas extra
-  const anyWork = (): boolean => basketsWaiting > 0 || PROCESSES.some(p => p !== 'returns' && (pools[p].q.length || pools[p].free.length || pools[p].busy));
+  // cargar un camión que llega antes de que termine la hora extra de esta persona también es trabajo: si no, el camión llega y no hay nadie
+  const loadSoon = (until: number): boolean => G.some((_, gi) => stage[gi].length > 0 && (cptStage[gi].find(t => t > now) ?? Infinity) - W.outboundLoadWindowMin < until);
+  const anyWork = (w?: Worker): boolean => basketsWaiting > 0 || PROCESSES.some(p => p !== 'returns' && (pools[p].q.length || pools[p].free.length || pools[p].busy)) || (w != null && loadSoon(w.otEnd));
   const otDay = new Array(14).fill(0);
   const endOT = (w: Worker): void => {
     const m = now - w.otStart;
@@ -155,7 +159,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   const leaveOT = (w: Worker): void => { endOT(w); setState(w, 0); };
   const otWorkers = new Set<Worker>();
   const checkIdleOT = (): void => {
-    for (const w of otWorkers) if (w.ot && w.state === 1 && (!anyWork() || now >= w.otEnd)) leaveOT(w);
+    for (const w of otWorkers) if (w.ot && w.state === 1 && (!anyWork(w) || now >= w.otEnd)) leaveOT(w);
   };
 
   /* multiskill: a dónde va una persona que quedó libre */
@@ -180,7 +184,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     at(now + BUFFER, () => { if (w.state === 1 && w.idleSince === since) { const t2 = pickTarget(w); if (t2 !== w.proc) move(w, t2); } });
   };
   function release(w: Worker): void {
-    if (w.ot) { if (now >= w.otEnd || !anyWork()) { leaveOT(w); return; } }
+    if (w.ot) { if (now >= w.otEnd || !anyWork(w)) { leaveOT(w); return; } }
     else if (!w.inWin) { setState(w, 0); return; }
     else if (w.brk) { setState(w, 3); return; }
     const target = pickTarget(w);
@@ -279,13 +283,13 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
       at(we, () => {
         const wip = snapshot();
         backlog.push({ shift: s.name, day: d, time: now, wip, total: wip.unload + wip.decon + wip.sort + wip.hospital + wip.baskets + wip.reverify + wip.branch + wip.stage });
-        const otH = s.night ? s.overtimeHours : 0;
+        const otH = s.overtimeHours;
         shiftWorkers[si].forEach(w => {
           w.inWin = false; w.brk = false;
           if (otH > 0) {
             w.ot = true; w.otStart = now; w.otEnd = now + otH * 60; otWorkers.add(w);
             if (w.state === 3) setState(w, 1);
-            if (w.state === 1 && !anyWork()) leaveOT(w);
+            if (w.state === 1 && !anyWork(w)) leaveOT(w);
           } else if (w.state === 1 || w.state === 3) setState(w, 0);
         });
         if (otH > 0) at(now + otH * 60, () => shiftWorkers[si].forEach(w => { if (w.ot && w.state === 1) leaveOT(w); }));
@@ -309,7 +313,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     const kg = pr.weightKg * fk;
     // shortcut: se comparan las medidas sin rotar el paquete; alcanza mientras no se modelen paquetes alargados
     const nc = ST === 'sorter' && (kg > SR.maxKg || pr.lengthCm * f > SR.maxLengthCm || pr.widthCm * f > SR.maxWidthCm || pr.heightCm * f > SR.maxHeightCm);
-    return { ti, g, s, r: G[g].dest === 'branch' ? Math.floor(rnd() * R) : -1, vol: (pr.lengthCm * pr.widthCm * pr.heightCm / 1000) * f * f * f, kg, wi2: -1, bi: -1, nc, relabeled: false, bad: false, done: false, res: false };
+    return { ti, g, s, r: G[g].dest === 'branch' ? Math.floor(rnd() * R) : -1, vol: (pr.lengthCm * pr.widthCm * pr.heightCm / 1000) * f * f * f, kg, wi2: -1, bi: -1, nc, relabeled: false, bad: false, done: false, res: false, rc: false, out: false };
   };
 
   interface InTruck { ti: number; name: string; day: number; arr: number; ulds: Pkg[][]; boxes: Pkg[][]; loose: Pkg[]; total: number; sorted: number; looseDone: number; unloadLeft: number; unloadEnd: number | null; sortEnd: number | null; closed: boolean }
@@ -353,7 +357,15 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   const cptRec = G.map(() => ({ n: 0, onTime: 0, noCpt: 0, delays: [] as number[] }));
   /** `left`: salida programada del camión en que se fue (Stage out); si salió en su camión del CPT, cumple aunque la carga termine justo después. */
   /** Tiempo WI-2 → `end` y CPT de un paquete; `t0` es su WI-2 (o la llegada del camión si nunca se descargó). */
+  const exitT: number[] = [], exitC = { n: 0, on: 0 };
+  /** Salida de la bodega; `left`: salida programada (camión o retiro) para el CPT. */
+  const exitRec = (pk: Pkg, t0: number, end: number, left: number): void => {
+    pk.out = true; exitT.push(end - t0);
+    const list = G[pk.g].dest === 'branch' ? cptRoute[pk.r] : cptStage[pk.g], cpt = list.find(x => x >= t0 + W.cptLeadMin);
+    if (cpt != null) { exitC.n++; if (left <= cpt + 1e-9) exitC.on++; }
+  };
   const record = (pk: Pkg, t0: number, end: number, left?: number): void => {
+    if (G[pk.g].dest !== 'branch') exitRec(pk, t0, end, left ?? end);
     const d = end - t0; times.push(d); timesG[pk.g].push(d);
     const list = G[pk.g].dest === 'branch' ? cptRoute[pk.r] : cptStage[pk.g];
     const cpt = list.find(x => x >= t0 + W.cptLeadMin);
@@ -365,7 +377,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   };
   const setRc0 = (pk: Pkg, left?: number): void => {
     EV['RC-0']++; hadd('rc0', 1); dayRc0[Math.min(13, Math.floor(now / DAY))]++;
-    pk.done = true;
+    pk.done = true; pk.rc = true;
     record(pk, pk.wi2, now, left);
   };
 
@@ -548,7 +560,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
         const rc: Record<string, number> = {};
         let scanned = 0;
         u.pk.forEach(p => {
-          if (rnd() * 100 < DIS.postmanPct) { searchMissing(); return; }
+          if (rnd() * 100 < DIS.postmanPct) { p.out = true; searchMissing(); return; } // faltante en LM-1: es una discrepancia, no una salida
           routeBuf[p.r].push(p); rc[p.r] = (rc[p.r] ?? 0) + 1; scanned++;
         });
         EV['LM-1'] += scanned; scans[gi] += scanned;
@@ -640,7 +652,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
         if (RT.postmanPct > 0) for (let i = 0; i < pk.length; i++) if (rnd() * 100 < RT.postmanPct) { back++; dv += T('dv1'); }
         at(now + dv + T('handover') + D.routeExit / (TV.speeds.cart * 60), () => { // el cartero lleva su carro hasta la salida
           if (back) { EV['DV-1'] += back; EV['LM-4'] += back; if (wk()) ret.dv1 += back; setShelf(back); L('dv1', { n: back }); }
-          EV['LM-12'] += pk.length; pk.forEach(() => finish());
+          EV['LM-12'] += pk.length; pk.forEach(p => { finish(); exitRec(p, p.wi2, now, t0); });
           pickups.push({ route: r, day: d, time: now, pkgs: pk.length });
           L('pick', { r, n: pk.length });
         });
@@ -750,6 +762,8 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   const carried = dayFin.slice(7).reduce((a, b) => a + b, 0);
   // lo que nunca llegó a RC-0 cuenta fuera de CPT, con lo que esperó hasta el final de la simulación: si no, el CPT y el P90 se ven mejor cuanto menos se procesa
   allPk.forEach(p => { if (!p.done) record(p, p.wi2 >= 0 ? p.wi2 : trucks[p.ti].arr, HORIZON); });
+  // Branch que el cartero nunca retiró (con o sin RC-0): cuentan como salidos al final, tarde
+  allPk.forEach(p => { if (G[p.g].dest === 'branch' && !p.out && (p.rc || !p.done)) exitRec(p, p.wi2 >= 0 ? p.wi2 : trucks[p.ti].arr, HORIZON, HORIZON); });
 
   /* ------------------------ resultados ------------------------ */
   const stats = (arr: number[]): TimeStats => {
@@ -788,7 +802,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     outbound: outStats.sort((a, b) => a.arrival - b.arrival || a.gi - b.gi),
     pickups, backlog, groups,
     inbound: trucks.map(t => ({ name: t.name, day: t.day, arrival: t.arr, pkgs: t.total, boxes: t.boxes.length, ulds: t.ulds.length, loose: t.loose.length, unloadEnd: t.unloadEnd, sortEnd: t.sortEnd })),
-    time: stats(times), cpt: cptStat(all), hospital: hosp, discrepancies: disc,
+    time: stats(times), cpt: cptStat(all), exit: { time: stats(exitT), cptPct: exitC.n ? exitC.on / exitC.n : NaN }, hospital: hosp, discrepancies: disc,
     sorter: ST === 'sorter' ? { ...sorterSt, peakPerHour: Math.max(0, ...hourly.inducted) } : null,
     events: EV, hourly: { sorted: hourly.sorted, rc0: hourly.rc0 }, samples: samplesOut, warnings, log,
     routeTotals: routeTot,

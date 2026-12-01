@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jamaicaWarehouse } from '../src/model/defaults';
+import { referenceWarehouse } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 import { kpis } from '../src/engine/kpis';
@@ -7,7 +7,7 @@ import { applyPlan, meanKpi, MIN_SHIFT_H, optimize, planOf, sweep, type Evaluate
 import type { Warehouse } from '../src/model/types';
 
 const evaluate: Evaluate = async (ws, n) => ws.map(w => Array.from({ length: n }, (_, k) => kpis(simulate(w, { seed: w.seed + k, log: false }), w)));
-const jam = (f: (w: Warehouse) => void = () => undefined) => { const w = jamaicaWarehouse(); f(w); normalize(w); return w; };
+const jam = (f: (w: Warehouse) => void = () => undefined) => { const w = referenceWarehouse(); f(w); normalize(w); return w; };
 
 describe('plan de dotación', () => {
   it('cambia personas y horas; al acortar un turno quedan solo las pausas que siguen dentro', () => {
