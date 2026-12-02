@@ -94,6 +94,8 @@ export interface JamaicaData {
   groups: { name: string; sharePct: number; dest: Destination; reverify: boolean; services: { name: string; weight: number }[];
     outbound: { days: boolean[]; arrival: string }[]; profile: PackageProfile | null }[];
   routes: { count: number; windows: { name: string; days: boolean[]; first: string; everyMin: number }[] };
+  /** De la actividad de usuarios: segundos por paquete del WI-3 (también del LM-1) y paquetes por contenedor. */
+  scan1Sec?: Tri; containerPkgs?: number;
 }
 const MON_FRI: Days = [true, true, true, true, true, false, false];
 
@@ -107,7 +109,9 @@ function withLayout(w: Warehouse): Warehouse { w.layout = autoLayout(w); return 
 export function jamaicaFrom(d: JamaicaData): Warehouse {
   const days = (x: boolean[]) => [...x] as Days;
   const times = structuredClone(DEFAULT_TIMES);
+  if (d.scan1Sec) times.sort = { ...d.scan1Sec };
   times.branchSort = structuredClone(times.sort); // el sorting de rutas (LM-1) va al mismo ritmo que el escaneo WI-3
+  const cont = d.containerPkgs ?? 0;
   return withLayout({
     id: uid('w'),
     name: 'Jamaica',
@@ -123,14 +127,15 @@ export function jamaicaFrom(d: JamaicaData): Warehouse {
     routes: { count: d.routes.count, windows: d.routes.windows.map(v => ({ id: uid('v'), name: v.name, days: days(v.days), first: v.first, everyMin: v.everyMin })) },
     times,
     capacity: {
-      basketPkgs: 60, basketLiters: 500, containerPkgs: 150, containerLiters: 1500,
+      // la caja del WI-3 es la misma que se cierra y se despacha: canasto y contenedor con los paquetes medidos
+      basketPkgs: cont || 60, basketLiters: 500, containerPkgs: cont || 150, containerLiters: 1500,
       stageOutSlots: 6, truckM3: 18, truckKg: 3500,
       stations: { sort: 4, reverify: 2, branch: 2 },
     },
     shifts: [{ id: uid('t'), name: 'Turno día', days: [...MON_FRI] as Days, start: '08:00', end: '18:00',
-      // calibrado con npm run calibrar: con los tiempos de catálogo, 4 personas al 75 % es lo que mejor reproduce calibración y validación
-      // y de validación; descarga, rutas y carga las cubren entre ellas. El cronometraje dirá si son más personas con tiempos más lentos
-      breaks: [{ start: '12:30', minutes: 30 }], productivityPct: 75, costPerHour: 5, night: false, overtimeHours: 4,
+      // 2 en sorting, como las 2 PDA de la actividad de usuarios; descarga, rutas y carga las cubren entre ellas.
+      // Productividad 100 %: el WI-3 y el LM-1 van con los tiempos medidos; el resto, de catálogo hasta cronometrarlo
+      breaks: [{ start: '12:30', minutes: 30 }], productivityPct: 100, costPerHour: 5, night: false, overtimeHours: 4,
       staff: staff({ decon: 1, sort: 2, reverify: 1 }) }],
     outboundLoadWindowMin: 60,
     volumePct: 100,

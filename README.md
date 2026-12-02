@@ -51,30 +51,28 @@ Los valores por defecto son **supuestos estándar editables**, salvo en Jamaica,
 
 ## Calibración de Jamaica
 
-La bodega de Jamaica se arma con los eventos de Tracking de noviembre de 2026: las semanas del 2, 9 y 16/11 para calibrar y la del 23/11 para validar. El CSV no se guarda en el repositorio: solo los números agregados, en `src/model/jamaica.json`.
+La bodega de Jamaica se arma con dos exportaciones de Tracking de noviembre de 2026: los eventos (las semanas del 2, 9 y 16/11 para calibrar y la del 23/11 para validar) y la actividad de usuarios, que trae cada escaneo al segundo con la PDA que lo hizo. Los CSV no se guardan en el repositorio: solo los números agregados, en `src/model/jamaica.json`.
 
 ```bash
-npm run calibrar -- Eventos_tracking_JM.csv
+npm run calibrar -- Eventos_tracking_JM.csv user_activity.csv
 ```
 
-- **De los datos:** llegadas por AWB (hora = su primer escaneo menos 2 h; el WI-2 se carga en bloque y no sirve como hora de llegada), grupos y servicios con su %, salidas de cada grupo (los RC-0 de 20 o más paquetes en el mismo minuto, a la mañana y a la tarde), perfil del paquete por grupo, paquetes por caja (CN35) y sueltos.
+- **De los eventos:** llegadas por AWB (hora = su primer escaneo menos 2 h; el WI-2 se carga en bloque y no sirve como hora de llegada), grupos y servicios con su %, salidas de cada grupo (los RC-0 de 20 o más paquetes en el mismo minuto, a la mañana y a la tarde), perfil del paquete por grupo, paquetes por caja (CN35) y sueltos.
+- **De la actividad de usuarios:** el tiempo del escaneo WI-3 por paquete, medido entre escaneos seguidos de una misma PDA (sin pausas de más de 1 minuto): 2 / 7 / 15 s (percentil 10, mediana y percentil 90). El sorting de rutas (LM-1) usa el mismo tiempo. También los paquetes por contenedor (63 de mediana), que valen para el canasto y el contenedor porque la caja del WI-3 es la que se cierra y se despacha.
 - **Grupos:** Kingston Branch = Jadeke's Rentals + E-Parcel Quick; St. Ann va a Ocho Rios Branch; Trelawny, Hanover y Montego Bay a Montego Bay Branch; Isacar a Mandeville Branch; Tara; Shipeast Couriers.
 - **Kingston Branch:** el RC-0 se hace al llenar el canasto y los carteros salen a las 8:30 de lunes a viernes. El RC-0 de la tarde en los datos es un error de proceso, así que la salida real de cada paquete es el primer retiro de las 8:30 después de su RC-0.
-- **Operación:** un turno de 8 a 18 h de lunes a viernes; después, horas extra. El sorting de rutas (LM-1) va al ritmo del WI-3.
-- **Ajuste:** 4 personas (1 en desconsolidación, 2 en sorting, 1 en reverificación) al 75 % de los tiempos de catálogo es lo que mejor reproduce las dos semanas a la vez. El cronometraje dirá si los tiempos reales son esos.
+- **Operación:** un turno de 8 a 18 h de lunes a viernes; después, horas extra. 4 personas: 1 en desconsolidación, 2 en sorting (las 2 PDA de los datos, cada una siempre con la misma persona) y 1 en reverificación. Productividad 100 %: el WI-3 y el LM-1 van con los tiempos medidos y el resto con los de catálogo hasta cronometrarlos.
 
 | Indicador | Real, calibración | MAT | Real, validación (23/11) | MAT |
 |---|---|---|---|---|
 | Paquetes por semana | 9.075 | 8.564 (−6 %) | 4.817 | 4.818 (0 %) |
-| Llegada → salida, media | 24,2 h | 20,5 h (−15 %) | 25,6 h | 20,3 h (−21 %) |
-| Llegada → salida, P90 | 45,4 h | 30,6 h (−33 %) | 43,8 h | 38,3 h (−13 %) |
-| CPT a tiempo (a la salida) | 92,2 % | 80,7 % (−12 %) | 42,8 % | 69,7 % (+63 %) |
+| Llegada → salida, media | 24,2 h | 18,0 h (−25 %) | 25,6 h | 14,1 h (−45 %) |
+| Llegada → salida, P90 | 45,4 h | 25,8 h (−43 %) | 43,8 h | 19,4 h (−56 %) |
+| CPT a tiempo (a la salida) | 92,2 % | 91,3 % (−1 %) | 42,8 % | 95,6 % (+123 %) |
 
-MAT: utilización 45,5 % y 34,5 horas extra por semana. La salida es el RC-0 en Stage out y el retiro de las 8:30 en Kingston Branch. La validación usa las llegadas reales de su semana. Lo que no se reproduce:
+MAT: utilización 39 % y 19,5 horas extra por semana; el sorting le lleva 8,7 s por paquete con la caminata a los canastos, contra 8,9 s de media real entre escaneos seguidos. La salida es el RC-0 en Stage out y el retiro de las 8:30 en Kingston Branch. La validación usa las llegadas reales de su semana.
 
-- **El P90 real es más largo:** en la realidad parte del trabajo pasa al día siguiente y los paquetes de Kingston (la mitad del volumen) que se terminan el viernes esperan al lunes a las 8:30. Kingston tiene un P90 real de 68 h; el resto de los grupos, de 20 a 23 h.
-- **El sorting después de las 18 h** (21 % real contra 3 % en MAT en calibración).
-- **La llegada:** probar con el primer escaneo menos 1 h o menos 30 min casi no cambia el ajuste, así que las 2 h se mantienen.
+**MAT sale más rápido que la realidad**, y no por el escaneo: el 93 % de los paquetes se escanea el mismo día que llega su AWB. La demora real está después: los contenedores se cierran en tandas (a las 17 y a las 19 h) y muchos se despachan a la mañana siguiente, y los paquetes de Kingston que se terminan el viernes esperan al lunes a las 8:30. MAT cierra y despacha apenas puede; los horarios de despacho se mantienen como salen de los datos.
 
 ## Desarrollo
 
@@ -86,7 +84,7 @@ npm run dev        # servidor local con recarga
 npm test           # tests del motor, i18n y archivos de proyecto
 npm run build      # genera dist/index.html (archivo único)
 npm run e2e        # prueba de humo en Chromium (la primera vez: npx playwright install chromium); CI también la corre
-npm run calibrar -- archivo.csv   # recalibra Jamaica con los eventos de Tracking
+npm run calibrar -- eventos.csv actividad.csv   # recalibra Jamaica con las exportaciones de Tracking
 ```
 
 Para publicar una versión, se copia `dist/index.html` a `releases/digital-twin-bodegas.html`. El CI (GitHub Actions) corre los tests y verifica que esa copia esté al día.
@@ -96,7 +94,7 @@ Para publicar una versión, se copia `dist/index.html` a `releases/digital-twin-
 ```
 src/
   model/      tipos (modelo de datos v2), plantillas, validación, utilidades de tiempo
-  calib/      lector de los eventos de Tracking (CSV) y armado de la bodega real para calibrar
+  calib/      lectores de los eventos y de la actividad de usuarios de Tracking (CSV) y armado de la bodega real para calibrar
   engine/     motor de eventos discretos (semanal), RNG, cola O(1), Web Workers en paralelo, optimizador de dotación
   plan/       plano SVG animado desde el layout, reproductor del log e importadores de plano (PDF, imagen, DXF)
   storage/    archivos de proyecto .dtwin (File System Access API) y autoguardado

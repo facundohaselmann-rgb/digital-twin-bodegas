@@ -1,5 +1,5 @@
 {
- "fuente": "Eventos de Tracking de Jamaica, semanas del 2, 9 y 16/11/2026 (27224 paquetes)",
+ "fuente": "Eventos de Tracking de Jamaica, semanas del 2, 9 y 16/11/2026 (27224 paquetes); actividad de usuarios (27156 escaneos WI-3 seguidos)",
  "packageProfile": {
   "weightKg": 1.4,
   "lengthCm": 38,
@@ -524,5 +524,11 @@
     "everyMin": 0
    }
   ]
- }
+ },
+ "scan1Sec": {
+  "min": 2,
+  "mode": 7,
+  "max": 15
+ },
+ "containerPkgs": 63
 }
