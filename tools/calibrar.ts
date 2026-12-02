@@ -1,10 +1,12 @@
 /* Calibración de Jamaica con la exportación de eventos de Tracking.
-   Uso: npm run calibrar -- <archivo.csv>
+   Uso: npm run calibrar -- <eventos.csv> [<actividad.csv>]
    1. Arma llegadas, grupos, salidas y perfil con las semanas de calibración y los guarda en src/model/jamaica.json.
+      Con la actividad de usuarios (al segundo) suma el tiempo real del WI-3 por paquete y los paquetes por contenedor.
    2. Simula esa bodega y compara con lo real en las semanas de calibración y en la de validación.
    El CSV no se guarda en el repositorio: solo los números agregados. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { awbArrivals, boxMix, departures, departureSlots, groupData, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type Pack, type RealKpis, type TrackRow } from '../src/calib/tracking';
+import { containerSize, parseActivity, scanTimes } from '../src/calib/activity';
 import { jamaicaFrom, type JamaicaData } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
@@ -12,7 +14,7 @@ import { kpis } from '../src/engine/kpis';
 import { fmtHM } from '../src/model/time';
 
 const FILE = process.argv[2];
-if (!FILE) throw new Error('falta el archivo: npm run calibrar -- <archivo.csv>');
+if (!FILE) throw new Error('falta el archivo: npm run calibrar -- <eventos.csv> [<actividad.csv>]');
 const CAL = [parseTime('02/11/2026 00:00'), parseTime('23/11/2026 00:00')], VAL = [CAL[1], parseTime('30/11/2026 00:00')];
 const WEEKS = 3, PRE_MIN = 120, MIN_DEP = 20, MIN_SVC = 10, LOAD_WINDOW = 60, RUNS = 10;
 
@@ -55,6 +57,12 @@ const data: JamaicaData = {
   routes: { count: Math.min(60, groups.find(g => g.name === BRANCH)?.services.length ?? 1),
     windows: [{ name: 'Mañana', days: MON_FRI, first: fmtHM(PICKUP), everyMin: 0 }] },
 };
+if (process.argv[3]) { // actividad de usuarios, solo las semanas de calibración
+  const act = parseActivity(readFileSync(process.argv[3], 'utf8')).filter(r => r.s / 60 >= CAL[0] && r.s / 60 < CAL[1]);
+  const { n, ...sec } = scanTimes(act);
+  data.scan1Sec = sec; data.containerPkgs = containerSize(act);
+  data.fuente += `; actividad de usuarios (${n} escaneos WI-3 seguidos)`;
+}
 const real = { cal: realKpis(cal, arr, depsIn(CAL), groupOf, WEEKS, 240, exitOf), val: realKpis(val, arr, depsIn(VAL), groupOf, 1, 240, exitOf) };
 writeFileSync(new URL('../src/model/jamaica.json', import.meta.url), JSON.stringify(data, null, 1) + '\n');
 
