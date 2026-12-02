@@ -3,7 +3,7 @@
    son bloques que se llenan: un objeto por contenedor, no por paquete. Las sombras quedan solo en lo fijo. */
 import {
   BoxGeometry, BufferGeometry, CylinderGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh,
-  LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PCFSoftShadowMap, PerspectiveCamera,
+  LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
   Plane, PlaneGeometry, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, Color,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -11,7 +11,7 @@ import type { Sample, SimResult } from '../engine/simulate';
 import { PROCESSES, type Layout, type PlanBackground, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
 import { DAY, fmtHM, hm } from '../model/time';
 import { nf, t } from '../i18n';
-import { side, viewLayout, type PlayState } from './plan';
+import { side, viewLayout, type Fx, type PlayState } from './plan';
 
 const C = {
   ground: 0xdcdfe3, floor: 0xf6f6f7, grid: 0xe6e7e9, wall: 0xd5d8dc, frame: 0x272726, tape: 0xc9cbcf, lane: 0xd5d7da, cad: 0x9aa0a6,
@@ -31,7 +31,7 @@ export const zoneKey = (z: Zone): string => `${z.kind}:${z.ref}`;
 /** Cajas fijas agrupadas por color: cada color es un único InstancedMesh. */
 class Batch {
   private by = new Map<number, number[]>();
-  constructor(private mat: (c: number) => MeshStandardMaterial) {}
+  constructor(private mat: (c: number) => MeshLambertMaterial) {}
   box(x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, c: number): void {
     let a = this.by.get(c);
     if (!a) this.by.set(c, (a = []));
@@ -62,7 +62,7 @@ export class Fills {
   has(key: string): boolean { return this.idx.has(key); }
   keys(prefix: string): string[] { return [...this.idx.keys()].filter(k => k.startsWith(prefix)); }
   build(): InstancedMesh {
-    this.mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ roughness: 0.7 }), Math.max(1, this.items.length));
+    this.mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial(), Math.max(1, this.items.length));
     this.mesh.count = this.items.length;
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false; // los bloques cambian de tamaño: el recorte por cámara usaría el tamaño inicial (todo en cero)
@@ -91,9 +91,9 @@ export class Fills {
 class Crowd {
   legs: InstancedMesh; vest: InstancedMesh; head: InstancedMesh;
   private m = new Matrix4();
-  constructor(n: number, mat: (c: number) => MeshStandardMaterial) {
+  constructor(n: number, mat: (c: number) => MeshLambertMaterial) {
     this.legs = new InstancedMesh(new CylinderGeometry(0.15, 0.13, 0.8, 10), mat(C.legs), n);
-    this.vest = new InstancedMesh(new CylinderGeometry(0.21, 0.17, 0.62, 12), new MeshStandardMaterial({ roughness: 0.8 }), n);
+    this.vest = new InstancedMesh(new CylinderGeometry(0.21, 0.17, 0.62, 12), new MeshLambertMaterial(), n);
     this.head = new InstancedMesh(new SphereGeometry(0.14, 12, 10), mat(C.head), n);
     for (let i = 0; i < n; i++) this.vest.setColorAt(i, new Color(C.sel));
     [this.legs, this.vest, this.head].forEach(m => (m.frustumCulled = false)); // la gente se mueve: no recortar por el tamaño inicial
@@ -116,6 +116,54 @@ class Crowd {
   }
 }
 
+/** Dónde empieza y termina cada movimiento: mesas o inducción, canastos, carriles, andenes y rutas. */
+export interface Hub {
+  sort: Vector3[]; belt: [Vector3, Vector3] | null; bk: Map<string, Vector3>; lane: Map<number, Vector3>; door: Map<number, Vector3>;
+  route: Vector3[]; rv: Vector3 | null; br: Vector3 | null; next: number;
+}
+type Size = [number, number, number];
+const PKG: Size = [0.34, 0.24, 0.28], UNIT: Size = [0.9, 0.75, 0.9];
+
+/** Paquetes y unidades que viajan entre zonas (uno por evento del reproductor, o 1 de cada `every`). Sin sombra. */
+export class Flights {
+  mesh: InstancedMesh;
+  every = 1;
+  private live: { pts: Vector3[]; cum: number[]; len: number; t0: number; dur: number; size: Size; c: Color }[] = [];
+  private offered = 0;
+  private m = new Matrix4();
+  private p = new Vector3();
+  constructor(private cap = 240) {
+    this.mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial(), cap);
+    this.mesh.count = 0; this.mesh.frustumCulled = false;
+    this.mesh.setColorAt(0, new Color(C.rv));
+  }
+  get active(): number { return this.live.length; }
+  offer(pts: Vector3[], color: number, size: Size, now: number): boolean {
+    if (this.offered++ % this.every || this.live.length >= this.cap || pts.length < 2) return false;
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    const len = cum[cum.length - 1] || 1;
+    this.live.push({ pts, cum, len, t0: now, dur: Math.min(1500, 600 + len * 30), size, c: new Color(color) });
+    return true;
+  }
+  step(now: number): void {
+    this.live = this.live.filter(f => now - f.t0 < f.dur);
+    this.live.forEach((f, i) => {
+      const d = Math.max(0, (now - f.t0) / f.dur) * f.len;
+      let k = 1;
+      while (k < f.cum.length - 1 && f.cum[k] < d) k++;
+      const a = f.pts[k - 1], b = f.pts[k], v = Math.min(1, Math.max(0, (d - f.cum[k - 1]) / ((f.cum[k] - f.cum[k - 1]) || 1)));
+      this.p.copy(a).lerp(b, v);
+      this.mesh.setMatrixAt(i, this.m.makeScale(...f.size).setPosition(this.p.x, this.p.y + f.size[1] / 2, this.p.z));
+      this.mesh.setColorAt(i, f.c);
+    });
+    this.mesh.count = this.live.length;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+  clear(): void { this.live = []; this.mesh.count = 0; }
+}
+
 export interface Anchor { key: string; zone: string; level: 'zone' | 'detail'; p: Vector3 }
 export interface Label { title: string; sub?: string; badge?: string }
 export interface World {
@@ -124,18 +172,22 @@ export interface World {
   stats: { fixed: number; cages: number; tables: number; chutes: number };
   /** Encuadre de cada cámara: centro y tamaño de lo que muestra. */
   views: Record<string, { c: Vector3; s: number }>;
+  /** Puntos de origen y destino de los paquetes que se mueven. */
+  hub: Hub; flights: Flights;
   dispose(): void;
 }
 
 /** Arma la escena (sin pantalla: se puede usar en las pruebas). */
 export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   const L = viewLayout(w), W = L.widthM, H = L.heightM, gs = w.groups;
-  const mats = new Map<number, MeshStandardMaterial>();
-  const mat = (c: number) => { let m = mats.get(c); if (!m) mats.set(c, (m = new MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0.02 }))); return m; };
+  const mats = new Map<number, MeshLambertMaterial>();
+  const mat = (c: number) => { let m = mats.get(c); if (!m) mats.set(c, (m = new MeshLambertMaterial({ color: c }))); return m; };
   const scene = new Scene(), fix = new Batch(mat), flat = new Batch(mat), wb = new Batch(mat), fills = new Fills();
   const anchors: Anchor[] = [], trucks = new Map<string, Object3D>(), stats = { fixed: 0, cages: 0, tables: 0, chutes: 0 };
   const spots = Object.fromEntries(PROCESSES.map(p => [p, [] as [number, number][]])) as Record<ProcessKey, [number, number][]>;
   const Z = (kind: ZoneKind, ref = '') => L.zones.find(z => z.kind === kind && z.ref === ref);
+  const hub: Hub = { sort: [], belt: null, bk: new Map(), lane: new Map(), door: new Map(), route: [], rv: null, br: null, next: 0 };
+  const top = ([x0, x1, z0, z1]: [number, number, number, number], y = 0.95) => new Vector3((x0 + x1) / 2, y, (z0 + z1) / 2);
   const anchor = (key: string, zone: Zone, level: Anchor['level'], x: number, y: number, z: number) => anchors.push({ key, zone: zoneKey(zone), level, p: new Vector3(x, y, z) });
   const tape = (r: Rect, c: number, t2 = 0.07) => { const y = 0.012; flat.box(r.x0, r.x1, r.z0, r.z0 + t2, 0, y, c); flat.box(r.x0, r.x1, r.z1 - t2, r.z1, 0, y, c); flat.box(r.x0, r.x0 + t2, r.z0, r.z1, 0, y, c); flat.box(r.x1 - t2, r.x1, r.z0, r.z1, 0, y, c); };
   const table = (x0: number, x1: number, z0: number, z1: number) => {
@@ -191,16 +243,14 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
       const [p0, p1] = [Math.min(u0, u1), Math.max(u0, u1)];
       m.scale.set(horiz ? p1 - p0 : wd, y1 - y0, horiz ? wd : p1 - p0);
       m.position.set(horiz ? (p0 + p1) / 2 : cx, (y0 + y1) / 2, horiz ? cz : (p0 + p1) / 2);
-      m.castShadow = true; g.add(m);
+      g.add(m);
     };
     put(body, a, b, 0.45, 2.1, wdt); put(cab, c0, c1, 0.45, 1.75, wdt * 0.95);
     g.visible = false; trucks.set(key, g); scene.add(g);
   };
 
   /* piso, grilla, fondo y muros */
-  const ground = new Mesh(new PlaneGeometry(W + 80, H + 80), new MeshStandardMaterial({ color: C.ground, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.02, H / 2); ground.receiveShadow = true; scene.add(ground);
-  const floor = new Mesh(new PlaneGeometry(W, H), new MeshStandardMaterial({ color: C.floor, roughness: 1 }));
+  const floor = new Mesh(new PlaneGeometry(W, H), new MeshLambertMaterial({ color: C.floor }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, 0, H / 2); floor.receiveShadow = true; scene.add(floor);
   const step = Math.max(W, H) > 120 ? 5 : 1, gl: number[] = [];
   for (let x = step; x < W; x += step) gl.push(x, 0.003, 0, x, 0.003, H);
@@ -302,9 +352,11 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
         fix.box(...f.at(u, u + 0.6, v0, v0 + 0.7), 0.82, 0.88, C.belt);
         spots.sort.push(f.pt(u + 0.3, north ? v0 - 0.3 : v0 + 1.0));
       }
+      const [ax, az] = f.pt(u0 + 0.3, bv), [bx, bz] = f.pt(u1 - 0.3, bv);
+      hub.belt = [new Vector3(ax, 1.04, az), new Vector3(bx, 1.04, bz)]; hub.sort.push(hub.belt[0]);
       const [x, z] = f.pt((u0 + u1) / 2, bv); anchor('z:sort', zs, 'zone', x, 2.2, z);
     } else {
-      tables(zs, w.capacity.stations.sort, 'sort', 1.5);
+      hub.sort.push(...tables(zs, w.capacity.stations.sort, 'sort', 1.5).tops.map(t2 => top(t2)));
       if (ST === 'ptl') spots.sort.forEach(([x, z]) => fix.box(x - 0.45, x + 0.45, z - 0.9, z - 0.85, 1.4, 1.5, C.sel)); // barra de luces
       const [x, z] = f.pt(f.len / 2, f.dep / 2); anchor('z:sort', zs, 'zone', x, 1.8, z);
     }
@@ -326,6 +378,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
       fills.add('bk:' + key, x0 + 0.05, x0 + s - 0.05, z0 + 0.05, z0 + s - 0.05, 0.13, ht - 0.2, g.reverify ? C.rv : C.dir);
       fills.add('lid:' + key, x0, x0 + s, z0, z0 + s, ht, 0.05, C.tan);
       anchor('d:bk:' + key, z, 'detail', x0 + s / 2, ht + 0.2, z0 + s / 2);
+      hub.bk.set(key, new Vector3(x0 + s / 2, ht * 0.6, z0 + s / 2));
     });
     anchor('z:group:' + g.id, z, 'zone', (r.x0 + r.x1) / 2, 1.8, fromBottom ? r.z0 + 0.6 : r.z1 - 0.6);
   });
@@ -334,7 +387,8 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   const zr = Z('reverify');
   if (zr) {
     const f = frame(rect(zr));
-    const { end } = tables(zr, w.capacity.stations.reverify, 'reverify');
+    const { end, tops } = tables(zr, w.capacity.stations.reverify, 'reverify');
+    if (tops[0]) hub.rv = top(tops[0]);
     if (end + 1.2 < f.len) pile('q:rv', ...f.at(end + 0.1, Math.min(f.len - 0.1, end + 1.3), Math.max(0.1, f.dep / 2 - 0.6), Math.min(f.dep - 0.1, f.dep / 2 + 0.6)), 1.0);
     const [x, z] = f.pt(f.len / 2, f.dep / 2); anchor('z:reverify', zr, 'zone', x, 1.8, z);
     grid(zr, 'reverify');
@@ -355,8 +409,9 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
         fills.add(`ln:${gi}:${i}`, x0, x1, z0, z1, 0, 0.95, g.reverify ? C.rv : C.dir);
       }
       anchor('d:ln:' + gi, zl, 'detail', horiz ? r.x0 + 1.2 : (r.x0 + r.x1) / 2, 1.0, horiz ? (r.z0 + r.z1) / 2 : r.z0 + 1.2);
+      hub.lane.set(gi, new Vector3((r.x0 + r.x1) / 2, 0.05, (r.z0 + r.z1) / 2));
     }
-    if (zo) { truck('tk:' + gi, zo); const p = zo; anchor('d:tk:' + gi, zo, 'detail', p.x + p.w / 2 + (side(p, L) === 'r' ? 2.5 : side(p, L) === 'l' ? -2.5 : 0), 2.4, p.y + p.h / 2 + (side(p, L) === 'b' ? 2.5 : side(p, L) === 't' ? -2.5 : 0)); }
+    if (zo) { truck('tk:' + gi, zo); const p = zo, sd = side(p, L); hub.door.set(gi, new Vector3(sd === 'r' ? W + 1.5 : sd === 'l' ? -1.5 : p.x + p.w / 2, 0.5, sd === 'b' ? H + 1.5 : sd === 't' ? -1.5 : p.y + p.h / 2)); anchor('d:tk:' + gi, zo, 'detail', p.x + p.w / 2 + (side(p, L) === 'r' ? 2.5 : side(p, L) === 'l' ? -2.5 : 0), 2.4, p.y + p.h / 2 + (side(p, L) === 'b' ? 2.5 : side(p, L) === 't' ? -2.5 : 0)); }
   });
   if (laneZ.length) {
     const x0 = Math.min(...laneZ.map(z => z.x)), x1 = Math.max(...laneZ.map(z => z.x + z.w)), z0 = Math.min(...laneZ.map(z => z.y)), z1 = Math.max(...laneZ.map(z => z.y + z.h));
@@ -368,7 +423,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   const zb = Z('branch');
   if (zb) {
     const r = rect(zb), nB = w.capacity.stations.branch, R2 = w.routes.count;
-    for (let i = 0; i < nB; i++) { const z = r.z0 + 0.5 + i * 1.6; if (z + 0.9 < r.z1) { table(r.x0 + 0.4, r.x0 + 1.9, z, z + 0.9); spots.branch.push([r.x0 + 2.35, z + 0.45]); } }
+    for (let i = 0; i < nB; i++) { const z = r.z0 + 0.5 + i * 1.6; if (z + 0.9 < r.z1) { table(r.x0 + 0.4, r.x0 + 1.9, z, z + 0.9); spots.branch.push([r.x0 + 2.35, z + 0.45]); hub.br ??= top([r.x0 + 0.4, r.x0 + 1.9, z, z + 0.9]); } }
     const ax0 = r.x0 + 3.2, aw = r.x1 - ax0 - 0.2, ah = r.z1 - r.z0 - 0.6, rRows = R2 <= 5 ? 1 : R2 <= 12 ? 2 : R2 <= 24 ? 3 : 4, rCols = Math.ceil(R2 / rRows);
     const cw = aw / Math.max(1, rCols), chh = ah / rRows, sw = Math.max(0.3, Math.min(1.7, cw - 0.4)), sd = Math.max(0.3, Math.min(0.7, chh - 0.6)), sh = 1.6;
     for (let i = 0; i < R2; i++) {
@@ -377,6 +432,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
       for (const xx of [x, x + sw - 0.04]) for (const zz of [z, z + sd - 0.04]) fix.box(xx, xx + 0.04, zz, zz + 0.04, 0, sh, C.uld);
       fills.add('rt:' + i, x + 0.06, x + sw - 0.06, z + 0.06, z + sd - 0.06, 0.14, sh - 0.3, C.dir);
       anchor('d:rt:' + i, zb, 'detail', x + sw / 2, sh + 0.2, z + sd / 2);
+      hub.route.push(new Vector3(x + sw / 2, 0.7, z + sd / 2));
     }
     anchor('z:branch', zb, 'zone', (r.x0 + r.x1) / 2, 2.2, r.z0 + 0.3);
     grid(zb, 'branch');
@@ -413,6 +469,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   scene.add(fills.build());
   const maxStaff = Math.max(8, ...w.shifts.map(s => PROCESSES.reduce((a, p) => a + (s.staff[p] ?? 0), 0))) + 8;
   const crowd = new Crowd(maxStaff, mat); scene.add(...crowd.group);
+  const flights = new Flights(); scene.add(flights.mesh);
 
   /* zona elegida: un borde verde que se mueve a la zona */
   const sel = new Group(), sm = new MeshBasicMaterial({ color: C.sel });
@@ -438,7 +495,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   const views: World['views'] = { general, sort: box([zs]) ?? general, stage: box([...laneZ, ...gs.map(g => Z('outDoor', g.id))]) ?? general, branch: box([zb]) ?? general };
 
   return {
-    scene, L, walls, fills, crowd, anchors, trucks, sel, spots, stats, views,
+    scene, L, walls, fills, crowd, anchors, trucks, sel, spots, stats, views, hub, flights,
     dispose() { scene.traverse(o => { const m = o as Mesh; m.geometry?.dispose(); const mm = m.material; (Array.isArray(mm) ? mm : mm ? [mm] : []).forEach(x => { (x as MeshBasicMaterial).map?.dispose(); x.dispose(); }); }); },
   };
 }
@@ -456,6 +513,32 @@ export function selectZone(W: World, key: string | null): void {
   const t2 = 0.16, y = 0.03, [a, b, c, d] = W.sel.children as Mesh[];
   const put = (m: Mesh, x0: number, x1: number, z0: number, z1: number) => { m.scale.set(x1 - x0, y, z1 - z0); m.position.set((x0 + x1) / 2, y / 2, (z0 + z1) / 2); };
   put(a, z.x, z.x + z.w, z.y, z.y + t2); put(b, z.x, z.x + z.w, z.y + z.h - t2, z.y + z.h); put(c, z.x, z.x + t2, z.y, z.y + z.h); put(d, z.x + z.w - t2, z.x + z.w, z.y, z.y + z.h);
+}
+
+/** Recorrido de un evento del reproductor (los mismos que anima el 2D): de dónde sale, a dónde llega, color y tamaño. */
+export function fxPath(W: World, w: Warehouse, kind: Parameters<Fx>[0], a: string | number, b?: string | null): { pts: Vector3[]; color: number; size: Size } | null {
+  const H = W.hub, col = (gi: number) => (w.groups[gi]?.reverify ? C.rv : C.dir), up = (p: Vector3, y: number) => new Vector3(p.x, y, p.z);
+  if (kind === 'sort') {
+    const t2 = H.bk.get(a as string), gi = +String(a).split('-')[0];
+    if (!t2) return null;
+    if (H.belt) { // por la cinta hasta la altura del canasto y de ahí por la boca
+      const [p0, p1] = H.belt, d = p1.clone().sub(p0), u = Math.max(0, Math.min(1, t2.clone().sub(p0).dot(d) / d.lengthSq()));
+      return { pts: [p0, p0.clone().addScaledVector(d, u), t2], color: col(gi), size: PKG };
+    }
+    const s0 = H.sort[H.next++ % Math.max(1, H.sort.length)];
+    if (!s0) return null;
+    return { pts: [s0, new Vector3(s0.x, 1.1, t2.z + (s0.z > t2.z ? 0.9 : -0.9)), up(t2, 1.1), t2], color: col(gi), size: PKG }; // a mano: sale de la mesa y camina al canasto
+  }
+  if (kind === 'stage') {
+    const gi = a as number, s0 = (b ? H.bk.get(b) : null) ?? H.rv, t2 = H.lane.get(gi);
+    return s0 && t2 ? { pts: [up(s0, 0.3), new Vector3(t2.x, 0.3, s0.z), t2], color: col(gi), size: UNIT } : null;
+  }
+  if (kind === 'load') {
+    const gi = a as number, s0 = H.lane.get(gi), t2 = H.door.get(gi);
+    return s0 && t2 ? { pts: [s0, t2], color: col(gi), size: UNIT } : null;
+  }
+  const s0 = H.br, t2 = H.route[a as number];
+  return s0 && t2 ? { pts: [s0, up(s0, 1.2), up(t2, 1.2), t2], color: C.dir, size: PKG } : null;
 }
 
 const trunc = (s: string, n: number): string => (s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s);
@@ -544,12 +627,17 @@ export class View3D {
   private selKey: string | null = null;
   private down: Vector2 | null = null;
   private v = new Vector3();
+  /** Calidad liviana (sin sombras y menos resolución): se activa sola si la PC no llega a ~20 cuadros por segundo reproduciendo. */
+  lite = false;
+  private frames: number[] = [];
+  private lastNow = 0;
 
-  constructor(private host: HTMLElement, w: Warehouse, bg: PlanBackground | null, private onPick: (zone: string | null) => void) {
+  constructor(private host: HTMLElement, private w: Warehouse, bg: PlanBackground | null, private onPick: (zone: string | null) => void) {
     this.world = buildWorld(w, bg);
     this.R = new WebGLRenderer({ antialias: true });
     this.R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    this.R.shadowMap.enabled = true; this.R.shadowMap.type = PCFSoftShadowMap;
+    this.R.shadowMap.enabled = true; this.R.shadowMap.type = PCFShadowMap;
+    this.R.shadowMap.autoUpdate = false; this.R.shadowMap.needsUpdate = true; // solo lo fijo hace sombra: se calcula una vez
     this.world.scene.background = new Color(C.ground);
     host.appendChild(this.R.domElement);
     this.lab.className = 'l3d'; host.appendChild(this.lab);
@@ -584,17 +672,40 @@ export class View3D {
   }
   set(k: keyof Flags, on: boolean): void {
     this.flags[k] = on;
+    if (this.world.walls.visible !== this.flags.walls) this.R.shadowMap.needsUpdate = true;
     this.world.walls.visible = this.flags.walls;
     this.world.crowd.group.forEach(o => (o.visible = this.flags.people));
     this.lab.style.display = this.flags.labels ? '' : 'none';
     this.render();
   }
   select(key: string | null): void { this.selKey = key; selectZone(this.world, key); this.render(); }
-  update(S: PlayState, tNow: number, w: Warehouse, r: SimResult, smp: Sample | null): void {
+  /** Pone el momento; con `now` (reproduciendo) también avanzan los paquetes que viajan. */
+  update(S: PlayState, tNow: number, w: Warehouse, r: SimResult, smp: Sample | null, now?: number): void {
+    this.w = w;
     const texts = updateWorld(this.world, S, tNow, w, r, smp);
     texts.forEach((lb, key) => this.text(key, lb));
+    if (now != null) { this.world.flights.step(now); this.watch(now); }
     this.render();
   }
+  private watch(now: number): void {
+    const dt = now - this.lastNow;
+    this.lastNow = now;
+    if (this.lite || dt <= 0 || dt > 1000) return;
+    this.frames.push(dt);
+    if (this.frames.length < 40) return;
+    const slow = this.frames.sort((a, b) => a - b)[20] > 50;
+    this.frames = [];
+    if (!slow) return;
+    this.lite = true;
+    this.R.shadowMap.enabled = false;
+    this.world.scene.traverse(o => { const m = (o as Mesh).material; (Array.isArray(m) ? m : m ? [m] : []).forEach(x => (x.needsUpdate = true)); });
+    this.R.setPixelRatio(Math.min(1, window.devicePixelRatio || 1) * 0.7);
+    this.resize();
+  }
+  /** Eventos del reproductor: cada uno lanza un paquete o una unidad (o 1 de cada N, según el selector). */
+  fx: Fx = (kind, a, b) => { const p = fxPath(this.world, this.w, kind, a, b); if (p) this.world.flights.offer(p.pts, p.color, p.size, performance.now()); };
+  clearFx(): void { this.world.flights.clear(); this.render(); }
+  setEvery(n: number): void { this.world.flights.every = Math.max(1, Math.round(n)); }
   private text(key: string, lb: Label): void {
     let e = this.els.get(key);
     if (!e) {

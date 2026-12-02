@@ -106,6 +106,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
   const [cam, setCam] = useState<Cam>('general');
   const [flags, setFlags] = useState<Flags>({ walls: true, labels: true, people: true });
+  const [every, setEvery] = useState(1); // paquetes que viajan en 3D: todos o 1 de cada N
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -119,7 +120,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     const c = ref.current;
     if (!c) return;
     const s = nearestSample(r.samples, c.P.t);
-    if (modeRef.current === '3d' && v3.current) { v3.current.update(c.P.S, c.P.t, w, r, s); return; }
+    if (modeRef.current === '3d' && v3.current) { v3.current.update(c.P.S, c.P.t, w, r, s, now); return; }
     renderPlan(c.G, c.P.S, c.P.t, w, r, s);
     if (now != null) c.fx.step(now);
   };
@@ -143,7 +144,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     const v = new View3D(hostRef.current, w, plan, z => { setSide('right'); setZone(z); });
     v3.current = v;
     (Object.keys(flags) as (keyof Flags)[]).forEach(k => v.set(k, flags[k]));
-    v.setCamera(cam); v.select(zone);
+    v.setCamera(cam); v.select(zone); v.setEvery(every);
     draw();
     return () => { v.dispose(); v3.current = null; };
   }, [mode, r, plan]);
@@ -185,7 +186,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   const play = () => {
     const c = ref.current;
     if (!c) return;
-    if (c.P.t >= c.P.end) { c.P.seek(start); c.fx.clear(); }
+    if (c.P.t >= c.P.end) { c.P.seek(start); c.fx.clear(); v3.current?.clearFx(); }
     setPlaying(true);
     c.last = performance.now();
     let lastPub = 0;
@@ -194,14 +195,14 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
       c.last = now;
       let tt = c.P.t + (dt / 1000) * speedRef.current;
       if (tt >= c.P.end) { tt = c.P.end; c.P.advance(tt); draw(now); pause(); return; }
-      c.P.advance(tt, c.fx.handler);
+      c.P.advance(tt, modeRef.current === '3d' && v3.current ? v3.current.fx : c.fx.handler);
       draw(now);
       if (now - lastPub > 150) { publish(); lastPub = now; }
       c.raf = requestAnimationFrame(loop);
     };
     c.raf = requestAnimationFrame(loop);
   };
-  const seek = (tt: number) => { const c = ref.current; if (!c) return; cancelAnimationFrame(c.raf); setPlaying(false); c.fx.clear(); c.P.seek(tt); draw(); publish(); };
+  const seek = (tt: number) => { const c = ref.current; if (!c) return; cancelAnimationFrame(c.raf); setPlaying(false); c.fx.clear(); v3.current?.clearFx(); c.P.seek(tt); draw(); publish(); };
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -260,6 +261,10 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
           <span class="sep" aria-hidden="true" />
           {(['walls', 'labels', 'people'] as (keyof Flags)[]).map(k => (
             <label class="tog"><input type="checkbox" checked={flags[k]} onChange={e => { const on = e.currentTarget.checked; setFlags({ ...flags, [k]: on }); v3.current?.set(k, on); }} />{t('plan.' + k)}</label>))}
+          <label class="tog">{t('plan.moving')}
+            <select value={every} onChange={e => { const n = +e.currentTarget.value; setEvery(n); v3.current?.setEvery(n); }}>
+              {[1, 2, 3, 4].map(n => <option value={n}>{n === 1 ? t('plan.everyAll') : t('plan.everyN', { n })}</option>)}
+            </select></label>
           <button class="btn sm" onClick={() => { const v = v3.current; if (!v) return; const a = document.createElement('a'); a.href = v.png(); a.download = `${w.name} 3D ${dayLabel(tt).replace(':', '.')}.png`; a.click(); }}>{t('plan.png')}</button>
         </>}
       </div>

@@ -3,7 +3,7 @@ import { jamaicaWarehouse, sorterWarehouse } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 import { freshState } from '../src/plan/plan';
-import { buildWorld, selectZone, updateWorld, zoneAt } from '../src/plan/plan3d';
+import { buildWorld, fxPath, selectZone, updateWorld, zoneAt } from '../src/plan/plan3d';
 
 describe('plano 3D', () => {
   const w = jamaicaWarehouse(); normalize(w);
@@ -52,5 +52,23 @@ describe('plano 3D', () => {
     const S = buildWorld(ws, null);
     expect(S.stats.chutes).toBe(ws.sorting.sorter.chutes);
     expect(S.stats.cages).toBe(ws.groups.reduce((a, g) => a + g.services.length, 0));
+  });
+  it('los paquetes que se mueven: de la mesa a su canasto, del carril al camión; 1 de cada N con el selector', () => {
+    const gi = w.groups.findIndex(g => g.dest === 'stageout'), F = W.flights;
+    const s1 = fxPath(W, w, 'sort', '0-0')!;
+    expect(s1.pts[s1.pts.length - 1].equals(W.hub.bk.get('0-0')!)).toBe(true);
+    expect(s1.color).toBe(w.groups[0].reverify ? 0xff7448 : 0x8cc83f);
+    const ld = fxPath(W, w, 'load', gi)!;
+    expect(ld.pts[0].equals(W.hub.lane.get(gi)!)).toBe(true);
+    expect(ld.pts[1].equals(W.hub.door.get(gi)!)).toBe(true);
+    expect(fxPath(W, w, 'route', 0)!.pts.length).toBe(4);
+    F.clear(); F.every = 2;
+    for (let i = 0; i < 10; i++) F.offer(s1.pts, s1.color, [0.3, 0.2, 0.3], 0);
+    F.step(100);
+    expect(F.active).toBe(5);
+    expect(F.mesh.count).toBe(5);
+    F.step(5000); // ya llegaron
+    expect(F.active).toBe(0);
+    F.every = 1;
   });
 });

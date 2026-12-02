@@ -451,6 +451,7 @@ tr.active td{background:var(--green-l)}
 .viewbar .btn.sm.on{background:var(--green-l);border-color:var(--green);font-weight:700}
 .viewbar .tog{display:inline-flex;align-items:center;gap:5px;font-size:13px}
 .viewbar .tog input{accent-color:var(--green);width:16px;height:16px}
+.viewbar .tog select{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
 .plan3d{position:relative;flex:1;min-height:460px;height:clamp(460px,66vh,780px);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--floor)}
 .plan3d canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
 .plan3d canvas:active{cursor:grabbing}
