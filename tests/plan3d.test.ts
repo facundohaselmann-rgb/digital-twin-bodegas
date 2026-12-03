@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { jamaicaWarehouse, sorterWarehouse } from '../src/model/defaults';
+import { normalize } from '../src/model/normalize';
+import { simulate } from '../src/engine/simulate';
+import { freshState } from '../src/plan/plan';
+import { buildWorld, fxPath, selectZone, updateWorld, zoneAt } from '../src/plan/plan3d';
+
+describe('plano 3D', () => {
+  const w = jamaicaWarehouse(); normalize(w);
+  const r = simulate(w, { log: false });
+  const W = buildWorld(w, null);
+  it('un canasto por servicio, una estantería por ruta y un lugar por unidad de Stage out, desde el layout', () => {
+    const services = w.groups.reduce((a, g) => a + g.services.length, 0), so = w.groups.filter(g => g.dest === 'stageout').length;
+    expect(W.stats.cages).toBe(services);
+    expect(W.fills.keys('bk:').length).toBe(services);
+    expect(W.fills.keys('rt:').length).toBe(w.routes.count);
+    expect(W.fills.keys('ln:').length).toBe(so * w.capacity.stageOutSlots);
+    expect(W.stats.tables).toBeGreaterThanOrEqual(w.capacity.stations.sort + w.capacity.stations.reverify + w.capacity.stations.branch);
+    expect(W.stats.chutes).toBe(0); // manual: sin cinta
+    expect(new Set(W.anchors.filter(a => a.level === 'zone').map(a => a.key.split(':')[1]))).toEqual(new Set(['inbound', 'decon', 'hospital', 'sort', 'group', 'reverify', 'stage', 'branch', 'shelf', 'returns']));
+  });
+  it('lo fijo se dibuja en pocos objetos (uno por color), no uno por caja', () => {
+    let meshes = 0;
+    W.scene.traverse(o => { if ((o as { isMesh?: boolean }).isMesh) meshes++; });
+    expect(W.stats.fixed).toBeGreaterThan(500);
+    expect(meshes).toBeLessThan(60);
+  });
+  it('el momento del reproductor llena canastos y carriles, muestra camiones y personal, y da los textos del 2D', () => {
+    const S = freshState(w), gi = w.groups.findIndex(g => g.dest === 'stageout'), cap = w.capacity.basketPkgs;
+    S.bk['0-0'] = Math.round(cap / 2); S.closed['0-0'] = true; S.lane[gi] = 2; S.lanePk[gi] = 40; S.tk[gi] = 1; S.stB = 3;
+    const smp = { ...r.samples[0], busy: { ...r.samples[0].busy, sort: 2 }, duty: { ...r.samples[0].duty, sort: 2, decon: 1 } };
+    const lb = updateWorld(W, S, 600, w, r, smp);
+    expect(W.fills.level.get('bk:0-0')).toBeCloseTo(0.5, 1);
+    expect(W.fills.level.get('lid:0-0')).toBe(1);
+    expect([0, 1, 2].map(i => W.fills.level.get(`ln:${gi}:${i}`))).toEqual([1, 1, 0]);
+    expect(W.trucks.get('tk:' + gi)!.visible).toBe(true);
+    expect([0, 1, 2, 3].map(i => W.fills.level.get('ib' + i))).toEqual([1, 1, 1, 0]);
+    expect(W.crowd.shown).toBeGreaterThanOrEqual(3);
+    expect(W.crowd.busy).toBeGreaterThanOrEqual(2);
+    expect(lb.get('z:sort')!.badge).toBe('2/2');
+    expect(lb.get('d:bk:0-0')!.sub).toBe(String(Math.round(cap / 2)));
+  });
+  it('tocar el piso elige la zona de abajo, como en el 2D; el borde verde la marca', () => {
+    const z = W.L.zones.find(a => a.kind === 'sort')!;
+    expect(zoneAt(W, z.x + z.w / 2, z.y + z.h / 2)).toBe('sort:');
+    expect(zoneAt(W, -5, -5)).toBeNull();
+    selectZone(W, 'sort:'); expect(W.sel.visible).toBe(true);
+    selectZone(W, null); expect(W.sel.visible).toBe(false);
+  });
+  it('con sorter: cinta con todas sus bocas, y los canastos de cada servicio en los grupos', () => {
+    const ws = sorterWarehouse(); normalize(ws);
+    const S = buildWorld(ws, null);
+    expect(S.stats.chutes).toBe(ws.sorting.sorter.chutes);
+    expect(S.stats.cages).toBe(ws.groups.reduce((a, g) => a + g.services.length, 0));
+  });
+  it('los paquetes que se mueven: de la mesa a su canasto, del carril al camión; 1 de cada N con el selector', () => {
+    const gi = w.groups.findIndex(g => g.dest === 'stageout'), F = W.flights;
+    const s1 = fxPath(W, w, 'sort', '0-0')!;
+    expect(s1.pts[s1.pts.length - 1].equals(W.hub.bk.get('0-0')!)).toBe(true);
+    expect(s1.color).toBe(w.groups[0].reverify ? 0xff7448 : 0x8cc83f);
+    const ld = fxPath(W, w, 'load', gi)!;
+    expect(ld.pts[0].equals(W.hub.lane.get(gi)!)).toBe(true);
+    expect(ld.pts[1].equals(W.hub.door.get(gi)!)).toBe(true);
+    expect(fxPath(W, w, 'route', 0)!.pts.length).toBe(4);
+    F.clear(); F.every = 2;
+    for (let i = 0; i < 10; i++) F.offer(s1.pts, s1.color, [0.3, 0.2, 0.3], 0);
+    F.step(100);
+    expect(F.active).toBe(5);
+    expect(F.mesh.count).toBe(5);
+    F.step(5000); // ya llegaron
+    expect(F.active).toBe(0);
+    F.every = 1;
+  });
+});

@@ -10,6 +10,7 @@ import type { KpiSummaries } from './ScenariosTab';
 import type { Section } from './ConfigTab';
 import { DAY, fmtHM, hm } from '../../model/time';
 import { buildPlan, FxLayer, Player, renderPlan, type Geo, type PlayState } from '../../plan/plan';
+import { View3D, webglOk, type Cam, type Flags } from '../../plan/plan3d';
 import { nf, t } from '../../i18n';
 
 const SPEEDS = [5, 15, 60, 180];
@@ -101,6 +102,17 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   const [view, setView] = useState<{ t: number; S: PlayState } | null>(null);
   const speedRef = useRef(speed);
   speedRef.current = speed;
+  /* vista 3D: se elige en cada visita (el plano abre en 2D) y usa el mismo reproductor */
+  const [mode, setMode] = useState<'2d' | '3d'>('2d');
+  const [cam, setCam] = useState<Cam>('general');
+  const [flags, setFlags] = useState<Flags>({ walls: true, labels: true, people: true, packages: true });
+  const [every, setEvery] = useState(1); // paquetes que viajan en 3D: todos o 1 de cada N
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const hostRef = useRef<HTMLDivElement>(null);
+  const v3 = useRef<View3D | null>(null);
+  const gl = useRef<boolean | null>(null);
+  if (gl.current == null) gl.current = webglOk();
 
   const start = Math.max(0, Math.min(...w.shifts.filter(s => s.days.some(Boolean)).map(s => hm(s.start) ?? 0), ...w.inbound.map(i => hm(i.arrival) ?? 0)) - 30);
 
@@ -108,6 +120,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     const c = ref.current;
     if (!c) return;
     const s = nearestSample(r.samples, c.P.t);
+    if (modeRef.current === '3d' && v3.current) { v3.current.update(c.P.S, c.P.t, w, r, s, now); return; }
     renderPlan(c.G, c.P.S, c.P.t, w, r, s);
     if (now != null) c.fx.step(now);
   };
@@ -125,6 +138,17 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     publish();
     return () => { if (ref.current) cancelAnimationFrame(ref.current.raf); };
   }, [r, plan]);
+  /* el 3D se arma al elegirlo y se libera al volver al 2D o al cambiar la bodega */
+  useEffect(() => {
+    if (mode !== '3d' || !hostRef.current) { draw(); return; }
+    const v = new View3D(hostRef.current, w, plan, z => { setSide('right'); setZone(z); });
+    v3.current = v;
+    (Object.keys(flags) as (keyof Flags)[]).forEach(k => v.set(k, flags[k]));
+    v.setCamera(cam); v.select(zone); v.setEvery(every);
+    draw();
+    return () => { v.dispose(); v3.current = null; };
+  }, [mode, r, plan]);
+  useEffect(() => { v3.current?.select(zone); }, [zone]);
   /* zona elegida: se resalta en el plano y se abre su panel */
   useEffect(() => {
     svgRef.current?.querySelectorAll('.zhit.sel').forEach(e => e.classList.remove('sel'));
@@ -133,7 +157,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   /* línea guía del panel a la zona, en escalones; se rehace si cambia el tamaño */
   useEffect(() => {
     const st = stageRef.current;
-    if (!zone || !st) { setLeader(null); return; }
+    if (!zone || !st || mode === '3d') { setLeader(null); return; }
     const calc = () => {
       const z = svgRef.current?.querySelector(`.zhit[data-zone="${CSS.escape(zone)}"]`), p = floatRef.current;
       if (!z || !p) return setLeader(null);
@@ -150,7 +174,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     const ro = new ResizeObserver(calc);
     ro.observe(st);
     return () => ro.disconnect();
-  }, [zone, side, r, plan]);
+  }, [zone, side, r, plan, mode]);
   /* el panel se abre del lado contrario a la zona para no taparla */
   const pick = (e: MouseEvent) => {
     const z = (e.target as Element).closest('[data-zone]'), st = stageRef.current;
@@ -162,7 +186,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   const play = () => {
     const c = ref.current;
     if (!c) return;
-    if (c.P.t >= c.P.end) { c.P.seek(start); c.fx.clear(); }
+    if (c.P.t >= c.P.end) { c.P.seek(start); c.fx.clear(); v3.current?.clearFx(); }
     setPlaying(true);
     c.last = performance.now();
     let lastPub = 0;
@@ -171,14 +195,14 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
       c.last = now;
       let tt = c.P.t + (dt / 1000) * speedRef.current;
       if (tt >= c.P.end) { tt = c.P.end; c.P.advance(tt); draw(now); pause(); return; }
-      c.P.advance(tt, c.fx.handler);
+      c.P.advance(tt, modeRef.current === '3d' && v3.current ? v3.current.fx : c.fx.handler);
       draw(now);
       if (now - lastPub > 150) { publish(); lastPub = now; }
       c.raf = requestAnimationFrame(loop);
     };
     c.raf = requestAnimationFrame(loop);
   };
-  const seek = (tt: number) => { const c = ref.current; if (!c) return; cancelAnimationFrame(c.raf); setPlaying(false); c.fx.clear(); c.P.seek(tt); draw(); publish(); };
+  const seek = (tt: number) => { const c = ref.current; if (!c) return; cancelAnimationFrame(c.raf); setPlaying(false); c.fx.clear(); v3.current?.clearFx(); c.P.seek(tt); draw(); publish(); };
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -225,7 +249,26 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
       </div>
     </KpiBar>
     <div class="stage" ref={stageRef}>
-      <div class="planwrap"><svg ref={svgRef} id="plan" xmlns="http://www.w3.org/2000/svg" onClick={pick} /></div>
+      <div class="viewbar">
+        <div class="seg" role="group" aria-label={t('plan.viewL')}>
+          <button class={mode === '2d' ? 'on' : ''} aria-pressed={mode === '2d'} onClick={() => setMode('2d')}>{t('plan.v2d')}</button>
+          <button class={mode === '3d' ? 'on' : ''} aria-pressed={mode === '3d'} disabled={!gl.current} title={gl.current ? undefined : t('plan.no3d')} onClick={() => setMode('3d')}>{t('plan.v3d')}</button>
+        </div>
+        {mode === '3d' && <>
+          <span class="sep" aria-hidden="true" /><span class="lbl">{t('plan.cam')}</span>
+          {(['general', 'sort', 'stage', 'branch'] as Cam[]).map(c => (
+            <button class={'btn sm' + (cam === c ? ' on' : '')} aria-pressed={cam === c} onClick={() => { setCam(c); v3.current?.setCamera(c); }}>{t('plan.cam' + c[0].toUpperCase() + c.slice(1))}</button>))}
+          <span class="sep" aria-hidden="true" />
+          {(['walls', 'labels', 'people', 'packages'] as (keyof Flags)[]).map(k => (
+            <label class="tog"><input type="checkbox" checked={flags[k]} onChange={e => { const on = e.currentTarget.checked; setFlags({ ...flags, [k]: on }); v3.current?.set(k, on); }} />{t(k === 'packages' ? 'plan.moving' : 'plan.' + k)}</label>))}
+          <select class="every" value={every} disabled={!flags.packages} aria-label={t('plan.moving')} onChange={e => { const n = +e.currentTarget.value; setEvery(n); v3.current?.setEvery(n); }}>
+            {[1, 2, 3, 4].map(n => <option value={n}>{n === 1 ? t('plan.everyAll') : t('plan.everyN', { n })}</option>)}
+          </select>
+          <button class="btn sm" onClick={() => { const v = v3.current; if (!v) return; const a = document.createElement('a'); a.href = v.png(); a.download = `${w.name} 3D ${dayLabel(tt).replace(':', '.')}.png`; a.click(); }}>{t('plan.png')}</button>
+        </>}
+      </div>
+      <div class="planwrap" style={mode === '3d' ? { display: 'none' } : undefined}><svg ref={svgRef} id="plan" xmlns="http://www.w3.org/2000/svg" onClick={pick} /></div>
+      {mode === '3d' && <div class="plan3d" ref={hostRef} />}
       {zone && <>
         <div class={'float ' + side} ref={floatRef}><ZonePanel zone={zone} w={w} r={r} onClose={() => setZone(null)} onGoConfig={onGoConfig} /></div>
         {leader && <svg class="leader" aria-hidden="true"><path d={leader.d} /><circle cx={leader.x} cy={leader.y} r="4" /></svg>}
@@ -269,7 +312,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
       <div class="row">
         <span class="lh">{t('plan.legendStaff')}</span>
         <span><svg width="36" height="15" viewBox="0 0 36 15" aria-hidden="true"><rect width="36" height="15" rx="7.5" fill="var(--shady)" /><circle cx="8.2" cy="5" r="2.3" fill="#fff" /><path d="M4.5 12.6v-1a3.7 3.7 0 0 1 7.4 0v1z" fill="#fff" /><text x="14.6" y="11" font-size="9.5" font-weight="700" fill="#fff">3/4</text></svg>{t('plan.legendBadge')}</span>
-        <span class="hint">{t('plan.clickZone')}</span>
+        <span class="hint">{mode === '3d' ? t('plan.hint3d') : t('plan.clickZone')}</span>
       </div>
     </div>
     </>

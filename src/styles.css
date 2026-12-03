@@ -110,11 +110,11 @@ main{padding:20px 28px 40px;max-width:1600px}
 
 /* simulación: el plano a todo el ancho y los paneles flotando encima */
 .stage{position:relative;display:flex;flex-direction:column;min-height:540px}
-.float{position:absolute;top:12px;width:310px;max-height:calc(100% - 24px);overflow-y:auto;z-index:5;display:flex;flex-direction:column;gap:10px;border-radius:12px}
+.float{position:absolute;top:56px;width:310px;max-height:calc(100% - 68px);overflow-y:auto;z-index:5;display:flex;flex-direction:column;gap:10px;border-radius:12px}
 .float.right{right:12px}
 .float.left{left:12px}
 .float .card{box-shadow:0 10px 28px rgba(39,39,38,.18)}
-.float.live{top:52px;max-height:calc(100% - 64px)}
+.float.live{top:56px;max-height:calc(100% - 68px)}
 .livebtn{position:absolute;top:12px;right:12px;z-index:5;box-shadow:0 4px 12px rgba(39,39,38,.12)}
 .livebtn.on{background:var(--shady);color:#fff}
 .leader{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;overflow:visible}
@@ -438,3 +438,29 @@ tr.active td{background:var(--green-l)}
 .st-chips{display:flex;flex-wrap:wrap;gap:8px}
 .st-chips span{font-size:13px;font-weight:700;background:rgba(222,222,224,.6);border-radius:999px;padding:5px 11px}
 .st-wh .btn{align-self:flex-start;margin-top:auto}
+
+/* vista 3D del plano */
+.viewbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding-right:170px}
+.seg{display:inline-flex;border:1px solid var(--shady);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;color:var(--text);padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--shady)}
+.seg button.on{background:var(--shady);color:#fff;font-weight:700}
+.seg button:disabled{color:var(--muted);cursor:not-allowed}
+.viewbar .sep{width:1px;height:24px;background:var(--line)}
+.viewbar .lbl{font-size:12px;color:var(--muted)}
+.viewbar .btn.sm.on{background:var(--green-l);border-color:var(--green);font-weight:700}
+.viewbar .tog{display:inline-flex;align-items:center;gap:5px;font-size:13px}
+.viewbar .tog input{accent-color:var(--green);width:16px;height:16px}
+.viewbar select.every{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.viewbar select.every:disabled{color:var(--muted);background:var(--surface-2)}
+.plan3d{position:relative;flex:1;min-height:460px;height:clamp(460px,66vh,780px);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--floor)}
+.plan3d canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.plan3d canvas:active{cursor:grabbing}
+.l3d{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb3{position:absolute;left:0;top:0;display:grid;grid-template-columns:auto auto;column-gap:6px;row-gap:1px;align-items:center;padding:4px 8px;background:rgba(255,255,255,.94);border:1px solid #c9cbcf;border-radius:8px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.08);font-size:11px;line-height:1.25}
+.lb3 b{max-width:170px;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.lb3 .bd{justify-self:start;padding:1px 6px 1px 16px;border-radius:999px;font-size:10.5px;font-weight:700;color:#fff;background:var(--shady) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8z'/%3E%3C/svg%3E") no-repeat 5px center/9px}
+.lb3 small{grid-column:1/-1;font-size:11px;color:var(--text-2)}
+.lb3.det{padding:2px 6px}
+.lb3.det b{text-transform:none;letter-spacing:0}
+.lb3.sel{border:2px solid var(--green)}

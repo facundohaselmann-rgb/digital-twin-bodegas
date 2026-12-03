@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const out = process.env.SHOTS || '';
 const file = pathToFileURL(path.resolve('dist/index.html')).href;
 const errs = [];
-const b = await chromium.launch();
+const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] }); // WebGL por software para la vista 3D
 const pg = await b.newPage({ viewport: { width: 1440, height: 1000 } });
 pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
 let workers = 0;
@@ -58,6 +58,28 @@ if (!/\d+ de \d+ en turno/.test(idleTxt)) errs.push('falta la línea de ociosos 
 await shot('plan.png');
 await pg.click('.livebtn');
 await pg.click('.pb-play .btn.pri'); await pg.waitForTimeout(1200); await pg.click('.pb-play .btn.pri');
+// vista 3D: mismo momento que el 2D, cámaras, clic en una zona, imagen y vuelta al 2D
+await pg.click('.seg button:nth-child(2)');
+await pg.waitForSelector('.plan3d canvas', { timeout: 10000 }); await pg.waitForTimeout(600);
+const lbl3 = await pg.locator('.lb3:visible').count();
+await pg.click('.viewbar .btn.sm:has-text("Sorting")'); await pg.waitForTimeout(300);
+await pg.click('.viewbar .btn.sm:has-text("General")'); await pg.waitForTimeout(300);
+const sc3 = await pg.locator('.lb3', { hasText: 'SCAN 1' }).first().boundingBox(); // la etiqueta queda justo arriba de su zona
+await pg.mouse.click(sc3.x + sc3.width / 2, sc3.y + sc3.height + 12); await pg.waitForTimeout(400);
+const panel3 = await pg.locator('.float h2').first().textContent().catch(() => '');
+// reproducir en 3D con 1 de cada 2 paquetes que se mueven
+const pk3 = pg.locator('.viewbar .tog', { hasText: 'Paquetes que se mueven' }).locator('input');
+await pk3.uncheck(); const offOk = await pg.locator('.viewbar select.every').isDisabled(); await pk3.check();
+if (!offOk) errs.push('al apagar los paquetes que se mueven el selector debería quedar desactivado');
+await pg.selectOption('.viewbar select.every', '2');
+await pg.click('.pb-play .btn.pri'); await pg.waitForTimeout(1500); await pg.click('.pb-play .btn.pri');
+await shot('plan3d.png');
+const [png3] = await Promise.all([pg.waitForEvent('download'), pg.click('.viewbar .btn.sm:has-text("Guardar imagen")')]);
+await pg.keyboard.press('Escape');
+await pg.click('.seg button:nth-child(1)'); await pg.waitForTimeout(300);
+const back2d = await pg.locator('#plan').isVisible() && !(await pg.locator('.plan3d').count());
+console.log('vista 3D:', lbl3, 'etiquetas · panel', JSON.stringify(panel3), '· imagen', png3.suggestedFilename(), '· vuelve al 2D', back2d);
+if (lbl3 < 8 || !panel3 || !/\.png$/.test(png3.suggestedFilename()) || !back2d) errs.push('la vista 3D no se arma, no abre el panel de zona o no vuelve al 2D');
 await pg.click('nav button:nth-child(2)'); await pg.waitForTimeout(400); await shot('results.png');
 // horas trabajadas por puesto: el total del turno coincide con las horas ocupadas de la tabla por turno
 const ph = pg.locator('.card:has(h2:text-is("Horas trabajadas por puesto"))');
