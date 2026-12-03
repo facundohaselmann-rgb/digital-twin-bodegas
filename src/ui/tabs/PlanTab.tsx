@@ -105,7 +105,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   /* vista 3D: se elige en cada visita (el plano abre en 2D) y usa el mismo reproductor */
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
   const [cam, setCam] = useState<Cam>('general');
-  const [flags, setFlags] = useState<Flags>({ walls: true, labels: true, people: true });
+  const [flags, setFlags] = useState<Flags>({ walls: true, labels: true, people: true, packages: true });
   const [every, setEvery] = useState(1); // paquetes que viajan en 3D: todos o 1 de cada N
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -259,12 +259,11 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
           {(['general', 'sort', 'stage', 'branch'] as Cam[]).map(c => (
             <button class={'btn sm' + (cam === c ? ' on' : '')} aria-pressed={cam === c} onClick={() => { setCam(c); v3.current?.setCamera(c); }}>{t('plan.cam' + c[0].toUpperCase() + c.slice(1))}</button>))}
           <span class="sep" aria-hidden="true" />
-          {(['walls', 'labels', 'people'] as (keyof Flags)[]).map(k => (
-            <label class="tog"><input type="checkbox" checked={flags[k]} onChange={e => { const on = e.currentTarget.checked; setFlags({ ...flags, [k]: on }); v3.current?.set(k, on); }} />{t('plan.' + k)}</label>))}
-          <label class="tog">{t('plan.moving')}
-            <select value={every} onChange={e => { const n = +e.currentTarget.value; setEvery(n); v3.current?.setEvery(n); }}>
-              {[1, 2, 3, 4].map(n => <option value={n}>{n === 1 ? t('plan.everyAll') : t('plan.everyN', { n })}</option>)}
-            </select></label>
+          {(['walls', 'labels', 'people', 'packages'] as (keyof Flags)[]).map(k => (
+            <label class="tog"><input type="checkbox" checked={flags[k]} onChange={e => { const on = e.currentTarget.checked; setFlags({ ...flags, [k]: on }); v3.current?.set(k, on); }} />{t(k === 'packages' ? 'plan.moving' : 'plan.' + k)}</label>))}
+          <select class="every" value={every} disabled={!flags.packages} aria-label={t('plan.moving')} onChange={e => { const n = +e.currentTarget.value; setEvery(n); v3.current?.setEvery(n); }}>
+            {[1, 2, 3, 4].map(n => <option value={n}>{n === 1 ? t('plan.everyAll') : t('plan.everyN', { n })}</option>)}
+          </select>
           <button class="btn sm" onClick={() => { const v = v3.current; if (!v) return; const a = document.createElement('a'); a.href = v.png(); a.download = `${w.name} 3D ${dayLabel(tt).replace(':', '.')}.png`; a.click(); }}>{t('plan.png')}</button>
         </>}
       </div>

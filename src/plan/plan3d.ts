@@ -612,7 +612,7 @@ export function webglOk(): boolean {
 }
 
 export type Cam = 'general' | 'sort' | 'stage' | 'branch';
-export interface Flags { walls: boolean; labels: boolean; people: boolean }
+export interface Flags { walls: boolean; labels: boolean; people: boolean; packages: boolean }
 
 /** Vista 3D en pantalla: render, cámara que gira y se acerca, etiquetas HTML encima y clic en las zonas. */
 export class View3D {
@@ -623,7 +623,7 @@ export class View3D {
   private lab = document.createElement('div');
   private els = new Map<string, { el: HTMLDivElement; t: HTMLElement; b: HTMLElement; s: HTMLElement; txt: string; w: number; h: number }>();
   private ro: ResizeObserver;
-  private flags: Flags = { walls: true, labels: true, people: true };
+  private flags: Flags = { walls: true, labels: true, people: true, packages: true };
   private selKey: string | null = null;
   private down: Vector2 | null = null;
   private v = new Vector3();
@@ -675,6 +675,7 @@ export class View3D {
     if (this.world.walls.visible !== this.flags.walls) this.R.shadowMap.needsUpdate = true;
     this.world.walls.visible = this.flags.walls;
     this.world.crowd.group.forEach(o => (o.visible = this.flags.people));
+    if (!this.flags.packages) this.world.flights.clear(); // apagados: ni se calculan (bodegas de mucho volumen)
     this.lab.style.display = this.flags.labels ? '' : 'none';
     this.render();
   }
@@ -703,7 +704,7 @@ export class View3D {
     this.resize();
   }
   /** Eventos del reproductor: cada uno lanza un paquete o una unidad (o 1 de cada N, según el selector). */
-  fx: Fx = (kind, a, b) => { const p = fxPath(this.world, this.w, kind, a, b); if (p) this.world.flights.offer(p.pts, p.color, p.size, performance.now()); };
+  fx: Fx = (kind, a, b) => { if (!this.flags.packages) return; const p = fxPath(this.world, this.w, kind, a, b); if (p) this.world.flights.offer(p.pts, p.color, p.size, performance.now()); };
   clearFx(): void { this.world.flights.clear(); this.render(); }
   setEvery(n: number): void { this.world.flights.every = Math.max(1, Math.round(n)); }
   private text(key: string, lb: Label): void {

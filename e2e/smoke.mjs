@@ -68,7 +68,10 @@ const sc3 = await pg.locator('.lb3', { hasText: 'SCAN 1' }).first().boundingBox(
 await pg.mouse.click(sc3.x + sc3.width / 2, sc3.y + sc3.height + 12); await pg.waitForTimeout(400);
 const panel3 = await pg.locator('.float h2').first().textContent().catch(() => '');
 // reproducir en 3D con 1 de cada 2 paquetes que se mueven
-await pg.selectOption('.viewbar .tog select', '2');
+const pk3 = pg.locator('.viewbar .tog', { hasText: 'Paquetes que se mueven' }).locator('input');
+await pk3.uncheck(); const offOk = await pg.locator('.viewbar select.every').isDisabled(); await pk3.check();
+if (!offOk) errs.push('al apagar los paquetes que se mueven el selector debería quedar desactivado');
+await pg.selectOption('.viewbar select.every', '2');
 await pg.click('.pb-play .btn.pri'); await pg.waitForTimeout(1500); await pg.click('.pb-play .btn.pri');
 await shot('plan3d.png');
 const [png3] = await Promise.all([pg.waitForEvent('download'), pg.click('.viewbar .btn.sm:has-text("Guardar imagen")')]);
