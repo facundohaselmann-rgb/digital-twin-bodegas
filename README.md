@@ -55,7 +55,7 @@ Los valores por defecto son **supuestos estándar editables**, salvo en Jamaica,
 La bodega de Jamaica se arma con dos exportaciones de Tracking de noviembre de 2026: los eventos (las semanas del 2, 9 y 16/11 para calibrar y la del 23/11 para validar) y la actividad de usuarios, que trae cada escaneo al segundo con la PDA que lo hizo. Los CSV no se guardan en el repositorio: solo los números agregados, en `src/model/jamaica.json`.
 
 ```bash
-npm run calibrar -- Eventos_tracking_JM.csv user_activity.csv
+npm run calibrar -- tools/paises/jamaica.json Eventos_tracking_JM.csv user_activity.csv
 ```
 
 - **De los eventos:** llegadas por AWB (hora = su primer escaneo menos 2 h; el WI-2 se carga en bloque y no sirve como hora de llegada), grupos y servicios con su %, salidas de cada grupo (los RC-0 de 20 o más paquetes en el mismo minuto, a la mañana y a la tarde), perfil del paquete por grupo, paquetes por caja (CN35) y sueltos.
@@ -75,6 +75,18 @@ MAT: utilización 39 % y 19,5 horas extra por semana; el sorting le lleva 8,7 s 
 
 **MAT sale más rápido que la realidad**, y no por el escaneo: el 93 % de los paquetes se escanea el mismo día que llega su AWB. La demora real está después: los contenedores se cierran en tandas (a las 17 y a las 19 h) y muchos se despachan a la mañana siguiente, y los paquetes de Kingston que se terminan el viernes esperan al lunes a las 8:30. MAT cierra y despacha apenas puede; los horarios de despacho se mantienen como salen de los datos.
 
+### Calibrar otro país
+
+Todo lo que es propio de un país está en su archivo de `tools/paises` (el de Jamaica sirve de modelo):
+
+- **Semanas:** `calibracion` y `validacion` (fechas dd/mm/aaaa; la calibración en semanas completas).
+- **Grupos:** `grupos` es una lista de reglas en orden. Una fila es del grupo si su servicio o su provider coincide con la expresión (sin importar mayúsculas), y gana la primera regla que coincide. Lo que no coincide con ninguna queda fuera.
+- **Carteros:** `carteros` dice qué grupo retira con carteros, a qué hora y qué días. La salida real de esos paquetes es el primer retiro después de su RC-0. Sin carteros, todos los grupos salen en camión.
+- **Reglas de los datos:** `llegadaAntesDelPrimerEscaneoMin`, `minPaquetesPorSalida`, `minPaquetesPorServicio` y `ventanaDeCargaMin`.
+- **Operación:** `operacion` con el tipo de sorting, las estaciones y el turno con su dotación. No sale de los datos y se ajusta comparando con lo real.
+
+Para sumar un país: copiar el archivo de Jamaica, completarlo, correr `npm run calibrar -- tools/paises/<país>.json <eventos.csv> [<actividad.csv>]` y agregar su bodega en `COUNTRIES` (`src/model/defaults.ts`) con `countryFrom` y el archivo de datos que generó.
+
 ## Desarrollo
 
 Requiere Node 20 o superior.
@@ -85,7 +97,7 @@ npm run dev        # servidor local con recarga
 npm test           # tests del motor, i18n y archivos de proyecto
 npm run build      # genera dist/index.html (archivo único)
 npm run e2e        # prueba de humo en Chromium (la primera vez: npx playwright install chromium); CI también la corre
-npm run calibrar -- eventos.csv actividad.csv   # recalibra Jamaica con las exportaciones de Tracking
+npm run calibrar -- tools/paises/jamaica.json eventos.csv actividad.csv   # recalibra un país con las exportaciones de Tracking
 ```
 
 Para publicar una versión, se copia `dist/index.html` a `releases/digital-twin-bodegas.html`. El CI (GitHub Actions) corre los tests y verifica que esa copia esté al día.
@@ -104,7 +116,7 @@ src/
   ui/         interfaz (Preact): menú lateral, plano, resultados, escenarios, configuración y reporte
 tests/        tests con Vitest
 e2e/          prueba de humo con Playwright
-tools/        calibrar.ts: calibración de Jamaica (npm run calibrar)
+tools/        calibrar.ts: calibración de bodegas reales (npm run calibrar); paises/: un archivo de calibración por país
 releases/     HTML listo para usar
 ```
 

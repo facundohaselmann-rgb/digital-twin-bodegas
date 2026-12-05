@@ -1,4 +1,40 @@
 {
+ "pais": "Jamaica",
+ "operacion": {
+  "sorting": "manual",
+  "estaciones": {
+   "sort": 4,
+   "reverify": 2,
+   "branch": 2
+  },
+  "turno": {
+   "nombre": "Turno día",
+   "dias": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false
+   ],
+   "inicio": "08:00",
+   "fin": "18:00",
+   "pausa": {
+    "inicio": "12:30",
+    "minutos": 30
+   },
+   "horasExtra": 4,
+   "costoHora": 5,
+   "productividad": 100,
+   "personas": {
+    "decon": 1,
+    "sort": 2,
+    "reverify": 1
+   },
+   "nota": "2 en sorting, como las 2 PDA de la actividad de usuarios; descarga, rutas y carga las cubren entre ellas. Productividad 100 %: el WI-3 y el LM-1 van con los tiempos medidos; el resto, de catálogo hasta cronometrarlo."
+  }
+ },
  "fuente": "Eventos de Tracking de Jamaica, semanas del 2, 9 y 16/11/2026 (27224 paquetes); actividad de usuarios (27156 escaneos WI-3 seguidos)",
  "packageProfile": {
   "weightKg": 1.4,
