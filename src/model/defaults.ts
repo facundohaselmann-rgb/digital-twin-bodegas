@@ -85,8 +85,17 @@ function group(name: string, share: number, reverify: boolean, dest: 'stageout' 
   };
 }
 
-/** Datos de Jamaica calculados con los eventos de Tracking (npm run calibrar): llegadas, grupos, salidas y perfil. */
-export interface JamaicaData {
+/** Operación de un país, de su archivo en tools/paises: tipo de sorting, estaciones y el turno con su dotación. */
+export interface CountryOperation {
+  sorting: SortingType;
+  estaciones: { sort: number; reverify: number; branch: number };
+  turno: { nombre: string; dias: boolean[]; inicio: string; fin: string; pausa?: { inicio: string; minutos: number };
+    horasExtra: number; costoHora: number; productividad: number; personas: Partial<Record<ProcessKey, number>>; nota?: string };
+}
+/** Datos de una bodega real calculados con los eventos de Tracking (npm run calibrar): llegadas, grupos, salidas, perfil y operación. */
+export interface CountryData {
+  pais: string;
+  operacion: CountryOperation;
   fuente: string;
   packageProfile: PackageProfile;
   inbound: { name: string; days: boolean[]; arrival: string; packages: number; volumeVarPct: number; timeVarMin: number }[];
@@ -97,25 +106,24 @@ export interface JamaicaData {
   /** De la actividad de usuarios: segundos por paquete del WI-3 (también del LM-1) y paquetes por contenedor. */
   scan1Sec?: Tri; containerPkgs?: number;
 }
-const MON_FRI: Days = [true, true, true, true, true, false, false];
-
 /** Jamaica calibrada: la operación real de noviembre de 2026 (un turno de 8 a 18 h de lunes a viernes; después, horas extra). */
 export function jamaicaWarehouse(): Warehouse {
-  return jamaicaFrom(jamaicaData as JamaicaData);
+  return countryFrom(jamaicaData as CountryData);
 }
 /** Dibuja la disposición por defecto para los grupos de la bodega. */
 function withLayout(w: Warehouse): Warehouse { w.layout = autoLayout(w); return w; }
 
-export function jamaicaFrom(d: JamaicaData): Warehouse {
-  const days = (x: boolean[]) => [...x] as Days;
+/** Arma la bodega de un país con sus datos calibrados (el nombre de la bodega es el del país). */
+export function countryFrom(d: CountryData): Warehouse {
+  const days = (x: boolean[]) => [...x] as Days, op = d.operacion, T = op.turno;
   const times = structuredClone(DEFAULT_TIMES);
   if (d.scan1Sec) times.sort = { ...d.scan1Sec };
   times.branchSort = structuredClone(times.sort); // el sorting de rutas (LM-1) va al mismo ritmo que el escaneo WI-3
   const cont = d.containerPkgs ?? 0;
   return withLayout({
     id: uid('w'),
-    name: 'Jamaica',
-    country: 'Jamaica',
+    name: d.pais,
+    country: d.pais,
     notes: d.fuente,
     seed: 1,
     packageProfile: { ...d.packageProfile },
@@ -130,17 +138,15 @@ export function jamaicaFrom(d: JamaicaData): Warehouse {
       // la caja del WI-3 es la misma que se cierra y se despacha: canasto y contenedor con los paquetes medidos
       basketPkgs: cont || 60, basketLiters: 500, containerPkgs: cont || 150, containerLiters: 1500,
       stageOutSlots: 6, truckM3: 18, truckKg: 3500,
-      stations: { sort: 4, reverify: 2, branch: 2 },
+      stations: { ...op.estaciones },
     },
-    shifts: [{ id: uid('t'), name: 'Turno día', days: [...MON_FRI] as Days, start: '08:00', end: '18:00',
-      // 2 en sorting, como las 2 PDA de la actividad de usuarios; descarga, rutas y carga las cubren entre ellas.
-      // Productividad 100 %: el WI-3 y el LM-1 van con los tiempos medidos; el resto, de catálogo hasta cronometrarlo
-      breaks: [{ start: '12:30', minutes: 30 }], productivityPct: 100, costPerHour: 5, night: false, overtimeHours: 4,
-      staff: staff({ decon: 1, sort: 2, reverify: 1 }) }],
+    shifts: [{ id: uid('t'), name: T.nombre, days: days(T.dias), start: T.inicio, end: T.fin,
+      breaks: T.pausa ? [{ start: T.pausa.inicio, minutes: T.pausa.minutos }] : [], productivityPct: T.productividad, costPerHour: T.costoHora, night: false, overtimeHours: T.horasExtra,
+      staff: staff(T.personas) }],
     outboundLoadWindowMin: 60,
     volumePct: 100,
     costs: { overtimeMultiplier: 1.5, relabelUsd: 0.05, fixed: defaultFixedCosts() },
-    sorting: { type: 'manual', sorter: structuredClone(DEFAULT_SORTER) },
+    sorting: { type: op.sorting, sorter: structuredClone(DEFAULT_SORTER) },
     hospital: { exceptionPct: 1.5, relabelPct: 75 },
     multiskill: { bufferMin: 10, changeMin: 2, priority: [...STAFFED] },
     cptLeadMin: 240,

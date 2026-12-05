@@ -1,0 +1,40 @@
+{
+  "pais": "Jamaica",
+  "salida": "src/model/jamaica.json",
+  "calibracion": ["02/11/2026", "23/11/2026"],
+  "validacion": ["23/11/2026", "30/11/2026"],
+  "llegadaAntesDelPrimerEscaneoMin": 120,
+  "minPaquetesPorSalida": 20,
+  "minPaquetesPorServicio": 10,
+  "ventanaDeCargaMin": 60,
+  "grupos": [
+    { "nombre": "Ocho Rios Branch", "servicio": "ANN" },
+    { "nombre": "Montego Bay Branch", "servicio": "TRELAWNY|MONTEGO|MOBAY|HANOVER", "provider": "^Montego Bay" },
+    { "nombre": "Kingston Branch", "provider": "^(Jadeke's Rentals|E-Parcel Quick|Kingston Branch)$" },
+    { "nombre": "Mandeville Branch", "provider": "^Isacar Deliveries$" },
+    { "nombre": "Tara", "provider": "^(Tara$|Agente Independiente)" },
+    { "nombre": "Shipeast Couriers", "provider": "^Shipeast Couriers$" }
+  ],
+  "carteros": {
+    "grupo": "Kingston Branch",
+    "retiro": "08:30",
+    "dias": [true, true, true, true, true, false, false],
+    "nota": "El RC-0 de la tarde es un error de proceso: la salida real es el primer retiro después del RC-0."
+  },
+  "operacion": {
+    "sorting": "manual",
+    "estaciones": { "sort": 4, "reverify": 2, "branch": 2 },
+    "turno": {
+      "nombre": "Turno día",
+      "dias": [true, true, true, true, true, false, false],
+      "inicio": "08:00",
+      "fin": "18:00",
+      "pausa": { "inicio": "12:30", "minutos": 30 },
+      "horasExtra": 4,
+      "costoHora": 5,
+      "productividad": 100,
+      "personas": { "decon": 1, "sort": 2, "reverify": 1 },
+      "nota": "2 en sorting, como las 2 PDA de la actividad de usuarios; descarga, rutas y carga las cubren entre ellas. Productividad 100 %: el WI-3 y el LM-1 van con los tiempos medidos; el resto, de catálogo hasta cronometrarlo."
+    }
+  }
+}

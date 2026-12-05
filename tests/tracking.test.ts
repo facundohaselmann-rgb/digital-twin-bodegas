@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { awbArrivals, boxMix, departures, departureSlots, groupData, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday } from '../src/calib/tracking';
+import { readFileSync } from 'node:fs';
+import { awbArrivals, boxMix, departures, departureSlots, groupData, groupMatcher, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type TrackRow } from '../src/calib/tracking';
+import { countryFrom, type CountryData } from '../src/model/defaults';
+import jamaica from '../src/model/jamaica.json';
 
 // lunes 2 y 9 de noviembre de 2026: un AWB por lunes; 3 paquetes por semana del grupo A, que salen juntos a las 18:00
 const H = 'tracking_number;evento;fecha_hora;usuario;provider;provider_service;awb;cn35;container_box_code;manifest_code;peso_kg;largo_cm;ancho_cm;alto_cm';
@@ -52,5 +55,32 @@ describe('CSV de eventos de Tracking', () => {
     const late = realKpis(ps, a, deps, gOf, 2, 240, p => p.rc0! + 60); // salida real 1 h después del RC-0 (retiro del cartero)
     expect(late.timeMean).toBeCloseTo(8.2 * 60);
     expect(late.cptPct).toBe(0);
+  });
+});
+
+describe('calibración por país', () => {
+  const cfg = JSON.parse(readFileSync('tools/paises/jamaica.json', 'utf8'));
+  const row = (provider: string, service: string) => ({ provider, service } as TrackRow);
+  it('las reglas del archivo de Jamaica arman sus grupos como antes (gana la primera que coincide)', () => {
+    const g = groupMatcher(cfg.grupos);
+    expect(g(row("Jadeke's Rentals", 'ST. ANN - ROUTE 13'))).toBe('Ocho Rios Branch');
+    expect(g(row("Jadeke's Rentals", 'Trelawny - Route 15'))).toBe('Montego Bay Branch');
+    expect(g(row('Montego Bay - Jadeke´s Rental', 'Montego Bay Route 10'))).toBe('Montego Bay Branch');
+    expect(g(row("Jadeke's Rentals", 'Kingston North East - Route 6'))).toBe('Kingston Branch');
+    expect(g(row('E-Parcel Quick', 'St Catherine Generic - Route xx'))).toBe('Kingston Branch');
+    expect(g(row('Isacar Deliveries', 'Manchester - Route 11'))).toBe('Mandeville Branch');
+    expect(g(row('Agente Independiente 3', 'Distribution'))).toBe('Tara');
+    expect(g(row('Tara', 'Distribution'))).toBe('Tara');
+    expect(g(row('Otro proveedor', 'Otro servicio'))).toBeNull();
+    expect(cfg.carteros.grupo).toBe('Kingston Branch');
+    expect([...cfg.calibracion, ...cfg.validacion].every((d: string) => Number.isFinite(parseTime(d + ' 00:00')))).toBe(true);
+  });
+  it('un país nuevo se arma solo con sus datos: nombre, sorting, estaciones y turno', () => {
+    const d = structuredClone(jamaica) as CountryData;
+    d.pais = 'Argentina'; d.operacion.sorting = 'sorter'; d.operacion.estaciones.sort = 6;
+    d.operacion.turno = { ...d.operacion.turno, inicio: '06:00', fin: '14:00', pausa: undefined, personas: { unload: 2, sort: 5 } };
+    const w = countryFrom(d);
+    expect([w.name, w.country, w.sorting.type, w.capacity.stations.sort]).toEqual(['Argentina', 'Argentina', 'sorter', 6]);
+    expect([w.shifts[0].start, w.shifts[0].end, w.shifts[0].breaks.length, w.shifts[0].staff.sort, w.shifts[0].staff.unload]).toEqual(['06:00', '14:00', 0, 5, 2]);
   });
 });

@@ -21,6 +21,14 @@ export function parseTime(s: string): number {
 export const weekday = (t: number): number => (Math.floor(t / DAY) + 3) % 7;
 const tod = (t: number): number => ((t % DAY) + DAY) % DAY;
 
+/** Regla de grupo de un país: la fila es del grupo si su servicio o su provider coincide con la expresión (sin importar mayúsculas). */
+export interface GroupRule { nombre: string; servicio?: string; provider?: string }
+/** Grupo de cada fila según las reglas, en orden: gana la primera que coincide; sin coincidencia, fuera de la calibración. */
+export function groupMatcher(rules: GroupRule[]): (r: TrackRow) => string | null {
+  const rx = rules.map(g => ({ g: g.nombre, s: g.servicio ? new RegExp(g.servicio, 'i') : null, p: g.provider ? new RegExp(g.provider, 'i') : null }));
+  return r => rx.find(x => !!x.s?.test(r.service) || !!x.p?.test(r.provider))?.g ?? null;
+}
+
 export function parseTracking(text: string): TrackRow[] {
   const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim());
   if (!lines.length) return [];
