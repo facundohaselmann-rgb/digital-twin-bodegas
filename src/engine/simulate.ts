@@ -5,6 +5,7 @@
    el trabajo pendiente del sábado/domingo pueda terminarse.
    ===================================================================== */
 import { PROCESSES, type ProcessKey, type TimeKey, type TravelMode, type Warehouse, type Warning } from '../model/types';
+import { assignChutes } from '../model/chutes';
 import { distances } from '../model/layout';
 import { DAY, WEEK, hm } from '../model/time';
 import { Deque, EventHeap, mulberry32, percentile, triangular } from './core';
@@ -408,9 +409,8 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   }));
 
   /* paso 3: sorting (manual con PDA, Pick to Light o sorter) → hospital o canasto */
-  // sorter con más servicios que bocas: los servicios se reparten en ronda y las bocas compartidas se reclasifican a mano
-  const svcKeys = G.flatMap((g, gi) => g.services.map((_, si) => gi + '-' + si));
-  const shared = new Set(ST === 'sorter' && svcKeys.length > SR.chutes ? svcKeys.filter((_, i) => i % SR.chutes < svcKeys.length - SR.chutes) : []);
+  // sorter con más servicios que bocas: los servicios de las bocas compartidas se reclasifican a mano
+  const shared = new Set(ST === 'sorter' ? assignChutes(W).filter(c => c.length > 1).flat() : []);
   const fill = new Map<string, { n: number; l: number; idx: number; assigned: number[] }>();
   const baskets = new Map<string, Pkg[][]>();
   const sendsOnFull = (gi: number): boolean => G[gi].dest === 'branch' && !G[gi].reverify;

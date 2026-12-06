@@ -5,6 +5,7 @@ import { Check, Field, Num, Select, Text, Time } from '../components/inputs';
 import { nf, pct, t } from '../../i18n';
 import type { ProcessKey, TimeKey, Warehouse, ZoneKind } from '../../model/types';
 import { SECOND_KEYS, type SimResult } from '../../engine/simulate';
+import { assignChutes, serviceFrac } from '../../model/chutes';
 import type { Section } from './ConfigTab';
 
 /** Sección de Configuración que tiene el resto de los campos de cada zona. */
@@ -104,6 +105,24 @@ export function ZonePanel({ zone, w, r, onClose, onGoConfig }: { zone: string; w
       {fields}
       {stats && <><h3 style={{ marginTop: '12px' }}>{t('zp.week')}</h3><div class="zstats">{stats}</div></>}
       <button class="btn sm" style={{ marginTop: '12px' }} onClick={() => onGoConfig(SECTION_OF[kind])}>{t('zp.more', { sec: t('sec.' + SECTION_OF[kind]) })}</button>
+    </div>
+  );
+}
+
+/** Panel de una boca del sorter ("chute:N"): solo lectura, la asignación es automática. */
+export function ChutePanel({ n, w, r, onClose, onGoConfig }: { n: number; w: Warehouse; r: SimResult; onClose: () => void; onGoConfig: (s: Section) => void }) {
+  const plan = assignChutes(w), keys = plan[n - 1] ?? [];
+  const kv = (l: string, v: ComponentChildren) => <div class="kv"><span>{l}</span><b>{v}</b></div>;
+  const svc = keys.map(k => { const [gi, si] = k.split('-').map(Number), g = w.groups[gi]; return { k, g, name: g.services[si].name, pkgs: (r.groups[gi]?.pkgs ?? 0) * serviceFrac(g, si) }; });
+  const others = (k: string) => plan.flatMap((c, i) => (c.includes(k) ? [i + 1] : [])).join(', ');
+  return (
+    <div class="card zpanel">
+      <div class="zhead"><h2>{t('plan.chuteN', { n }) + (svc[0] ? ' · ' + svc[0].g.name : '')}</h2><button class="btn sm" onClick={onClose} aria-label={t('zp.close')}>×</button></div>
+      <div class="sub">{t('zp.chuteAuto')}</div>
+      {svc.length > 1 && <div class="hint">{t('zp.sharedChute')}</div>}
+      <div class="zstats">{svc.map(s => <>{kv(t('cfg.group'), s.g.name)}{kv(t('zp.service'), s.name)}{kv(t('zp.svcChutes'), others(s.k))}</>)}</div>
+      {svc.length > 0 && <><h3 style={{ marginTop: '12px' }}>{t('zp.week')}</h3><div class="zstats">{svc.map(s => kv(svc.length > 1 ? s.name : t('zp.svcPkgs'), nf(s.pkgs)))}</div></>}
+      <button class="btn sm" style={{ marginTop: '12px' }} onClick={() => onGoConfig('groups')}>{t('zp.more', { sec: t('sec.groups') })}</button>
     </div>
   );
 }
