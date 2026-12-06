@@ -105,6 +105,12 @@ export function SweepCard({ o, project }: { o: Optimizer; project: Project }) {
       {rows && <>
         {stale && <div class="warn mb">⚠ {t('opt.stale')}</div>}
         <p><b>{!max ? t('sw.none') : fail < 0 ? t('sw.all') : t('sw.max', { pct: max.pct })}</b></p>
+        <div class="swcharts">
+          <SweepChart rows={rows} title={t('k.cptPct')} val={r => m(r, 'cptPct')} fmt={pc} goal={GOAL.cptMin} miss={v => v < GOAL.cptMin} top={1} />
+          <SweepChart rows={rows} title={t('sw.chP90')} val={r => m(r, 'timeP90') / 60} fmt={v => nf(v, 1) + ' h'} goal={GOAL.p90MaxMin / 60} miss={v => v > GOAL.p90MaxMin / 60} />
+          <SweepChart rows={rows} title={t('k.costPerPkg')} val={r => m(r, 'costPerPkg')} fmt={v => nf(v, 3)} />
+        </div>
+        <p class="hint"><span class="ko">✗</span> {t('sw.key')}</p>
         <div class="tblwrap"><table>
           <thead><tr><th>{t('sw.vol')}</th><th class="n">{t('k.costPerPkg')}</th><th class="n">{t('k.laborCost')}</th><th class="n">{t('k.cptPct')}</th><th class="n">P90</th><th class="n">{t('k.otH')}</th><th class="n">{t('sw.pending')}</th><th class="n">{t('sw.meets')}</th></tr></thead>
           <tbody>{rows.map(r => (
@@ -113,6 +119,40 @@ export function SweepCard({ o, project }: { o: Optimizer; project: Project }) {
               <td class="n">{r.ok ? '✓' : '✗'} {r.meets}/{r.runs.length}</td></tr>))}</tbody>
         </table></div>
       </>}
+    </div>
+  );
+}
+
+/** Un indicador del barrido: un punto por volumen y, si tiene meta, su línea punteada; los que no la cumplen van en rojo con ✗. */
+function SweepChart({ rows, title, val, fmt, goal, miss, top }: { rows: SweepRow[]; title: string; val: (r: SweepRow) => number; fmt: (v: number) => string; goal?: number; miss?: (v: number) => boolean; top?: number }) {
+  const [hi, setHi] = useState<number | null>(null);
+  const W = 300, H = 160, pl = 46, pr = 10, pt = 12, pb = 22, vs = rows.map(val), ok = vs.filter(Number.isFinite);
+  if (!ok.length) return null;
+  const all = goal != null ? [...ok, goal] : ok, lo = Math.min(...all), hi0 = Math.max(...all), pad = (hi0 - lo) * 0.15 || Math.abs(hi0) * 0.1 || 1;
+  const y0 = Math.max(0, lo - pad), y1 = Math.max(hi0, Math.min(top ?? Infinity, hi0 + pad)); // el CPT no pasa del 100 %
+  const X = (i: number) => pl + (rows.length > 1 ? (i / (rows.length - 1)) * (W - pl - pr) : (W - pl - pr) / 2), Y = (v: number) => pt + (1 - (v - y0) / (y1 - y0)) * (H - pt - pb);
+  const line = vs.map((v, i) => (Number.isFinite(v) ? `${i && Number.isFinite(vs[i - 1]) ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}` : '')).join('');
+  const step = (W - pl - pr) / Math.max(1, rows.length - 1);
+  return (
+    <div class="chart">
+      <h3>{title}</h3>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} onMouseLeave={() => setHi(null)}>
+        {[y0, (y0 + y1) / 2, y1].map((v, i) => <g><line class={i ? 'gl' : 'bl'} x1={pl} x2={W - pr} y1={Y(v)} y2={Y(v)} /><text class="ax" x={pl - 6} y={Y(v) + 3.5} text-anchor="end">{fmt(v)}</text></g>)}
+        {rows.map((r, i) => <text class="ax" x={X(i)} y={H - 6} text-anchor="middle">{r.pct} %</text>)}
+        {goal != null && <g><line class="goal" x1={pl} x2={W - pr} y1={Y(goal)} y2={Y(goal)} /><text class="ax" x={W - pr} y={Y(goal) - 4} text-anchor="end">{t('sw.goal', { v: fmt(goal) })}</text></g>}
+        {hi != null && <line class="xh" x1={X(hi)} x2={X(hi)} y1={pt} y2={H - pb} />}
+        <path d={line} fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        {vs.map((v, i) => Number.isFinite(v) && <circle class={'swpt' + (miss?.(v) ? ' miss' : '')} cx={X(i)} cy={Y(v)} r={hi === i ? 5 : 4} />)}
+        {vs.map((v, i) => Number.isFinite(v) && miss?.(v) && <text class="swx" x={X(i)} y={Y(v) - 8} text-anchor="middle">✗</text>)}
+        {rows.map((_, i) => <rect x={X(i) - step / 2} y={pt} width={step} height={H - pt - pb} fill="transparent" onMouseEnter={() => setHi(i)} />)}
+      </svg>
+      {hi != null && Number.isFinite(vs[hi]) && (
+        <div class="tip" style={{ opacity: 1, top: '30px', left: `${X(hi) / W > 0.55 ? 4 : 52}%` }}>
+          <div style={{ fontWeight: 600, marginBottom: '3px' }}>{t('sw.vol')} {rows[hi].pct} %</div>
+          <div class="r"><span>{title}</span><b>{fmt(vs[hi])}</b></div>
+          {miss && <div class={miss(vs[hi]) ? 'ko' : ''}>{miss(vs[hi]) ? '✗ ' + t('sw.miss') : '✓ ' + t('sw.hit')}</div>}
+        </div>
+      )}
     </div>
   );
 }

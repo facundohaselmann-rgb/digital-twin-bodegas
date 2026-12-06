@@ -352,6 +352,8 @@ const D: Record<string, [string, string]> = {
   'sw.vol': ['Volumen', 'Volume'],
   'sw.pending': ['Pendientes', 'Pending'],
   'sw.meets': ['Cumple (corridas)', 'Meets (runs)'],
+  'sw.chP90': ['P90 (horas)', 'P90 (hours)'], 'sw.goal': ['Meta {v}', 'Goal {v}'], 'sw.miss': ['No cumple la meta', 'Misses the goal'], 'sw.hit': ['Cumple la meta', 'Meets the goal'],
+  'sw.key': ['no cumple la meta (la línea punteada). Promedio de las corridas de cada volumen; el detalle está en la tabla.', 'misses the goal (the dashed line). Mean of the runs at each volume; details in the table.'],
   'sw.max': ['Con la dotación actual se cumple hasta el {pct} % del volumen.', 'With the current staffing the goal holds up to {pct} % of the volume.'],
   'sw.all': ['Se cumple en todo el rango, hasta el 200 % del volumen.', 'The goal holds across the range, up to 200 % of the volume.'],
   'sw.none': ['Con la dotación actual no se cumple ni al 80 % del volumen.', 'With the current staffing the goal is not met even at 80 % of the volume.'],

@@ -255,6 +255,12 @@ td.n,th.n{text-align:right}
 .chart .gl{stroke:var(--line-2);stroke-width:1}
 .chart .bl{stroke:var(--line);stroke-width:1}
 .chart .xh{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
+.swcharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:4px 0 6px}
+.swcharts h3{font-size:13px;margin:0 0 4px}
+.chart .goal{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+.chart .swpt{fill:var(--s1);stroke:var(--surface);stroke-width:2}
+.chart .swpt.miss{fill:var(--bad)}
+.chart .swx{font-size:11px;font-weight:700;fill:var(--bad)}
 .chart .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.12);min-width:170px;z-index:5}
 .chart .tip .r{display:flex;justify-content:space-between;gap:12px}
 .chart .tip .r span{display:flex;align-items:center;gap:6px;color:var(--text-2)}
