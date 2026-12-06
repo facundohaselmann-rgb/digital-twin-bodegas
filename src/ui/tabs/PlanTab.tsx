@@ -87,6 +87,9 @@ function KpiBar({ k, prevK, rep, children }: { k: Kpis; prevK: Kpis | null; rep:
   );
 }
 
+/** Desde este volumen (paquetes por semana) los paquetes que se mueven del 3D arrancan apagados; se prenden a mano. */
+const BIG_PKGS = 50000;
+
 function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   const onEdit = () => setEdit(true);
   const [zone, setZone] = useState<string | null>(null);
@@ -105,7 +108,8 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   /* vista 3D: se elige en cada visita (el plano abre en 2D) y usa el mismo reproductor */
   const [mode, setMode] = useState<'2d' | '3d'>('2d');
   const [cam, setCam] = useState<Cam>('general');
-  const [flags, setFlags] = useState<Flags>({ walls: true, labels: true, people: true, packages: true });
+  const big = r.totals.pkgs > BIG_PKGS;
+  const [flags, setFlags] = useState<Flags>({ walls: true, labels: true, people: true, packages: !big });
   const [every, setEvery] = useState(1); // paquetes que viajan en 3D: todos o 1 de cada N
   const modeRef = useRef(mode);
   modeRef.current = mode;
@@ -149,6 +153,8 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     return () => { v.dispose(); v3.current = null; };
   }, [mode, r, plan]);
   useEffect(() => { v3.current?.select(zone); }, [zone]);
+  // otra bodega: vuelve al valor por defecto según su volumen (los cambios de la misma bodega respetan lo elegido)
+  useEffect(() => { setFlags(f => ({ ...f, packages: !big })); v3.current?.set('packages', !big); }, [w.id]);
   /* zona elegida: se resalta en el plano y se abre su panel */
   useEffect(() => {
     svgRef.current?.querySelectorAll('.zhit.sel').forEach(e => e.classList.remove('sel'));
@@ -260,7 +266,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
             <button class={'btn sm' + (cam === c ? ' on' : '')} aria-pressed={cam === c} onClick={() => { setCam(c); v3.current?.setCamera(c); }}>{t('plan.cam' + c[0].toUpperCase() + c.slice(1))}</button>))}
           <span class="sep" aria-hidden="true" />
           {(['walls', 'labels', 'people', 'packages'] as (keyof Flags)[]).map(k => (
-            <label class="tog"><input type="checkbox" checked={flags[k]} onChange={e => { const on = e.currentTarget.checked; setFlags({ ...flags, [k]: on }); v3.current?.set(k, on); }} />{t(k === 'packages' ? 'plan.moving' : 'plan.' + k)}</label>))}
+            <label class="tog" title={k === 'packages' && big ? t('plan.movingBig', { n: nf(BIG_PKGS) }) : undefined}><input type="checkbox" checked={flags[k]} onChange={e => { const on = e.currentTarget.checked; setFlags({ ...flags, [k]: on }); v3.current?.set(k, on); }} />{t(k === 'packages' ? 'plan.moving' : 'plan.' + k)}</label>))}
           <select class="every" value={every} disabled={!flags.packages} aria-label={t('plan.moving')} onChange={e => { const n = +e.currentTarget.value; setEvery(n); v3.current?.setEvery(n); }}>
             {[1, 2, 3, 4].map(n => <option value={n}>{n === 1 ? t('plan.everyAll') : t('plan.everyN', { n })}</option>)}
           </select>
