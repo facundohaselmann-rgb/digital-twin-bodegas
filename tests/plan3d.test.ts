@@ -55,13 +55,15 @@ describe('plano 3D', () => {
   });
   it('los paquetes que se mueven: de la mesa a su canasto, del carril al camión; 1 de cada N con el selector', () => {
     const gi = w.groups.findIndex(g => g.dest === 'stageout'), F = W.flights;
-    const s1 = fxPath(W, w, 'sort', '0-0')!;
-    expect(s1.pts[s1.pts.length - 1].equals(W.hub.bk.get('0-0')!)).toBe(true);
+    const s1 = fxPath(W, w, 'sort', '0-0')!, bk = W.hub.bk.get('0-0')!, end = s1.pts[s1.pts.length - 1];
+    expect(s1.who).toBe('sort'); // a mano: lo lleva una persona, por el piso, hasta el frente del canasto
+    expect(s1.pts.every(p => p.y === 0)).toBe(true);
+    expect(Math.hypot(end.x - bk.x, end.z - bk.z)).toBeLessThan(1);
     expect(s1.color).toBe(w.groups[0].reverify ? 0xff7448 : 0x8cc83f);
     const ld = fxPath(W, w, 'load', gi)!;
     expect(ld.pts[0].equals(W.hub.lane.get(gi)!)).toBe(true);
     expect(ld.pts[1].equals(W.hub.door.get(gi)!)).toBe(true);
-    expect(fxPath(W, w, 'route', 0)!.pts.length).toBe(4);
+    expect(fxPath(W, w, 'route', 0)!.who).toBe('branch');
     F.clear(); F.every = 2;
     for (let i = 0; i < 10; i++) F.offer(s1.pts, s1.color, [0.3, 0.2, 0.3], 0);
     F.step(100);
@@ -70,5 +72,18 @@ describe('plano 3D', () => {
     F.step(5000); // ya llegaron
     expect(F.active).toBe(0);
     F.every = 1;
+  });
+  it('quien camina con un paquete es uno de los que trabajan: no se duplica y, sin nadie libre, ese paquete no se dibuja', () => {
+    const F = W.flights, S = freshState(w), s1 = fxPath(W, w, 'sort', '0-0')!;
+    const smp = { ...r.samples[0], busy: { ...r.samples[0].busy, sort: 1 }, duty: { ...r.samples[0].duty, sort: 2 } };
+    F.clear(); F.every = 1;
+    updateWorld(W, S, 600, w, r, smp); const quietos = W.crowd.shown;
+    F.offer(s1.pts, s1.color, [0.3, 0.2, 0.3], 0, 'sort', 1); // camina el único que trabaja
+    expect(F.offer(s1.pts, s1.color, [0.3, 0.2, 0.3], 0, 'sort', 1)).toBe(false); // no hay otro libre: no vuela solo
+    F.step(100);
+    expect([F.active, F.walking('sort'), F.walkers[0].count]).toEqual([1, 1, 1]);
+    updateWorld(W, S, 600, w, r, smp);
+    expect(W.crowd.shown).toBe(quietos - 1);
+    F.clear();
   });
 });
