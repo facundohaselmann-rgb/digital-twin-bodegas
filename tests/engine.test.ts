@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Deque, percentile } from '../src/engine/core';
 import { nextProcess, simulate } from '../src/engine/simulate';
-import { jamaicaWarehouse, referenceWarehouse, modelWarehouse } from '../src/model/defaults';
+import { blankWarehouse, jamaicaWarehouse, referenceWarehouse, modelWarehouse } from '../src/model/defaults';
+import { TIME_KEYS } from '../src/model/types';
 import { computeCost, kpis, summarize } from '../src/engine/kpis';
 import { normalize } from '../src/model/normalize';
 import { WEEK } from '../src/model/time';
@@ -355,6 +356,22 @@ describe('horas extra para cargar el camión', () => {
     const r = run(3);
     expect(r.outbound.filter(o => o.day < 6).some(o => o.units > 0)).toBe(true);
     expect(r.shifts[0].otMin).toBeGreaterThan(0);
+  });
+  it('un camión que se va sin cargar no deja carga fantasma: nadie cambia de puesto para cargar lo que volvió a Stage out', () => {
+    // el lunes llega una caja; el camión de salida pasa todos los días a las 5, antes del turno, así que nadie lo carga
+    const w = blankWarehouse();
+    w.inbound = [{ ...w.inbound[0], days: [true, false, false, false, false, false, false], arrival: '06:00', packages: 10, mix: { boxes: 100, uld: 0, loose: 0 }, pkgsPerBox: 10, volumeVarPct: 0, timeVarMin: 0 }];
+    w.groups[0].reverify = false;
+    w.groups[0].outbound = [{ ...w.groups[0].outbound[0], days: [true, true, true, true, true, true, true], arrival: '05:00' }];
+    w.outboundLoadWindowMin = 30;
+    w.shifts = [{ ...w.shifts[0], days: [true, true, true, true, true, true, true], start: '06:00', end: '14:00', breaks: [], overtimeHours: 0 }];
+    w.shifts[0].staff = { ...w.shifts[0].staff, unload: 1, decon: 1, sort: 1, hospital: 0, reverify: 0, branch: 0, load: 0, returns: 0 };
+    w.returns.branchPct = 0; w.hospital.exceptionPct = 0; w.discrepancies.customsPct = 0;
+    TIME_KEYS.forEach(k => { w.times[k].mode = w.times[k].max = w.times[k].min; });
+    normalize(w);
+    const r = simulate(w, { log: false });
+    expect(r.outbound.every(o => o.units === 0)).toBe(true);
+    expect(r.shifts[0].changes).toBe(0); // antes: cada mañana alguien iba a carga por una tarea ya cancelada
   });
 });
 

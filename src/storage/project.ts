@@ -63,13 +63,8 @@ export async function saveProject(p: Project, handle: FsHandle | null, forceAsk 
     await wr.close();
     return { handle: h, name: h.name, mode: 'fs' };
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  a.download = fileName(p);
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-  return { handle: null, name: a.download, mode: 'download' };
+  download(fileName(p), text, 'application/json');
+  return { handle: null, name: fileName(p), mode: 'download' };
 }
 
 /** Abre un .dtwin con el selector nativo; devuelve null si el navegador no lo soporta. */
