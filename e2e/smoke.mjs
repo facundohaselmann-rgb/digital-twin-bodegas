@@ -140,6 +140,9 @@ const nSc = await pg.locator('.card').first().locator('tbody tr').count();
 await pg.click('button:has-text("Simular volúmenes")');
 await pg.waitForFunction(() => [...document.querySelectorAll('.card h2')].find(h => h.textContent === 'Barrido de volumen')?.parentElement?.querySelectorAll('tbody tr').length === 7, null, { timeout: 120000 });
 console.log('barrido:', await pg.locator('.card:has(h2:text("Barrido de volumen")) p b').textContent());
+const swPts = await pg.locator('.swcharts .chart').evaluateAll(cs => cs.map(c => c.querySelectorAll('circle.swpt').length).join('/'));
+console.log('gráficos del barrido (puntos por gráfico):', swPts);
+if (swPts !== '7/7/7') errs.push('el barrido debería mostrar 3 gráficos con un punto por volumen');
 let t0 = Date.now();
 await pg.click('button:has-text("Optimizar «")');
 // mientras optimiza se puede seguir editando: lo que se escribe no se borra con cada aviso de avance
