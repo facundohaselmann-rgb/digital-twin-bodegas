@@ -119,49 +119,69 @@ class Crowd {
 /** Dónde empieza y termina cada movimiento: mesas o inducción, canastos, carriles, andenes y rutas. */
 export interface Hub {
   sort: Vector3[]; belt: [Vector3, Vector3] | null; bk: Map<string, Vector3>; lane: Map<number, Vector3>; door: Map<number, Vector3>;
-  route: Vector3[]; rv: Vector3 | null; br: Vector3 | null; next: number;
+  route: Vector3[]; rv: Vector3 | null; br: Vector3 | null; brN: number; next: number;
 }
 type Size = [number, number, number];
 const PKG: Size = [0.34, 0.24, 0.28], UNIT: Size = [0.9, 0.75, 0.9];
 
-/** Paquetes y unidades que viajan entre zonas (uno por evento del reproductor, o 1 de cada `every`). Sin sombra. */
+/** Paquetes y unidades que viajan entre zonas (uno por evento del reproductor, o 1 de cada `every`). Sin sombra.
+    En el sorting a mano y en el de rutas lo lleva una persona caminando: se mueven tantos paquetes como gente trabajando. */
 export class Flights {
   mesh: InstancedMesh;
+  /** Personas que caminan con lo que llevan: piernas, chaleco y cabeza. */
+  walkers: InstancedMesh[];
   every = 1;
-  private live: { pts: Vector3[]; cum: number[]; len: number; t0: number; dur: number; size: Size; c: Color }[] = [];
+  private live: { pts: Vector3[]; cum: number[]; len: number; t0: number; dur: number; size: Size; c: Color; who?: ProcessKey }[] = [];
   private offered = 0;
   private m = new Matrix4();
+  private r = new Matrix4();
   private p = new Vector3();
   constructor(private cap = 240) {
     this.mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial(), cap);
     this.mesh.count = 0; this.mesh.frustumCulled = false;
     this.mesh.setColorAt(0, new Color(C.rv));
+    this.walkers = [new InstancedMesh(new CylinderGeometry(0.15, 0.13, 0.8, 10), new MeshLambertMaterial({ color: C.legs }), 60),
+      new InstancedMesh(new CylinderGeometry(0.21, 0.17, 0.62, 12), new MeshLambertMaterial({ color: C.sel }), 60),
+      new InstancedMesh(new SphereGeometry(0.14, 12, 10), new MeshLambertMaterial({ color: C.head }), 60)];
+    this.walkers.forEach(w => { w.count = 0; w.frustumCulled = false; });
   }
   get active(): number { return this.live.length; }
-  offer(pts: Vector3[], color: number, size: Size, now: number): boolean {
+  /** Cuántas personas de un proceso están caminando con algo: se descuentan de las que se ven quietas en su zona. */
+  walking(p: ProcessKey): number { return this.live.filter(f => f.who === p).length; }
+  /** `who` y `free`: el proceso que lo lleva y cuántos de ese proceso trabajan ahora. */
+  offer(pts: Vector3[], color: number, size: Size, now: number, who?: ProcessKey, free = 0): boolean {
     if (this.offered++ % this.every || this.live.length >= this.cap || pts.length < 2) return false;
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
     const len = cum[cum.length - 1] || 1;
-    this.live.push({ pts, cum, len, t0: now, dur: Math.min(1500, 600 + len * 30), size, c: new Color(color) });
+    // a mano, cada paquete que se mueve lo lleva alguien: si todos los que trabajan ya van caminando, ese no se dibuja
+    if (who && (this.walking(who) >= free || this.live.filter(f => f.who).length >= this.walkers[0].instanceMatrix.count)) return false;
+    this.live.push({ pts, cum, len, t0: now, dur: Math.min(1500, 600 + len * 30), size, c: new Color(color), who });
     return true;
   }
   step(now: number): void {
     this.live = this.live.filter(f => now - f.t0 < f.dur);
+    let n = 0;
     this.live.forEach((f, i) => {
       const d = Math.max(0, (now - f.t0) / f.dur) * f.len;
       let k = 1;
       while (k < f.cum.length - 1 && f.cum[k] < d) k++;
       const a = f.pts[k - 1], b = f.pts[k], v = Math.min(1, Math.max(0, (d - f.cum[k - 1]) / ((f.cum[k] - f.cum[k - 1]) || 1)));
       this.p.copy(a).lerp(b, v);
-      this.mesh.setMatrixAt(i, this.m.makeScale(...f.size).setPosition(this.p.x, this.p.y + f.size[1] / 2, this.p.z));
+      if (f.who) { // una persona camina por el piso con el paquete en brazos, mirando hacia donde va
+        const ang = Math.atan2(b.x - a.x, b.z - a.z), fx = Math.sin(ang) * 0.32, fz = Math.cos(ang) * 0.32;
+        [0.4, 1.1, 1.58].forEach((y, j) => this.walkers[j].setMatrixAt(n, this.r.makeRotationY(ang).setPosition(this.p.x, y, this.p.z)));
+        this.mesh.setMatrixAt(i, this.m.makeScale(...f.size).setPosition(this.p.x + fx, 1.0 + f.size[1] / 2, this.p.z + fz));
+        n++;
+      } else this.mesh.setMatrixAt(i, this.m.makeScale(...f.size).setPosition(this.p.x, this.p.y + f.size[1] / 2, this.p.z));
       this.mesh.setColorAt(i, f.c);
     });
     this.mesh.count = this.live.length;
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    this.walkers.forEach(w => { w.count = n; w.instanceMatrix.needsUpdate = true; });
   }
-  clear(): void { this.live = []; this.mesh.count = 0; }
+  clear(): void { this.live = []; this.mesh.count = 0; this.walkers.forEach(w => (w.count = 0)); }
 }
 
 export interface Anchor { key: string; zone: string; level: 'zone' | 'detail'; p: Vector3 }
@@ -186,7 +206,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   const anchors: Anchor[] = [], trucks = new Map<string, Object3D>(), stats = { fixed: 0, cages: 0, tables: 0, chutes: 0 };
   const spots = Object.fromEntries(PROCESSES.map(p => [p, [] as [number, number][]])) as Record<ProcessKey, [number, number][]>;
   const Z = (kind: ZoneKind, ref = '') => L.zones.find(z => z.kind === kind && z.ref === ref);
-  const hub: Hub = { sort: [], belt: null, bk: new Map(), lane: new Map(), door: new Map(), route: [], rv: null, br: null, next: 0 };
+  const hub: Hub = { sort: [], belt: null, bk: new Map(), lane: new Map(), door: new Map(), route: [], rv: null, br: null, brN: 0, next: 0 };
   const top = ([x0, x1, z0, z1]: [number, number, number, number], y = 0.95) => new Vector3((x0 + x1) / 2, y, (z0 + z1) / 2);
   const anchor = (key: string, zone: Zone, level: Anchor['level'], x: number, y: number, z: number) => anchors.push({ key, zone: zoneKey(zone), level, p: new Vector3(x, y, z) });
   const tape = (r: Rect, c: number, t2 = 0.07) => { const y = 0.012; flat.box(r.x0, r.x1, r.z0, r.z0 + t2, 0, y, c); flat.box(r.x0, r.x1, r.z1 - t2, r.z1, 0, y, c); flat.box(r.x0, r.x0 + t2, r.z0, r.z1, 0, y, c); flat.box(r.x1 - t2, r.x1, r.z0, r.z1, 0, y, c); };
@@ -423,7 +443,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   const zb = Z('branch');
   if (zb) {
     const r = rect(zb), nB = w.capacity.stations.branch, R2 = w.routes.count;
-    for (let i = 0; i < nB; i++) { const z = r.z0 + 0.5 + i * 1.6; if (z + 0.9 < r.z1) { table(r.x0 + 0.4, r.x0 + 1.9, z, z + 0.9); spots.branch.push([r.x0 + 2.35, z + 0.45]); hub.br ??= top([r.x0 + 0.4, r.x0 + 1.9, z, z + 0.9]); } }
+    for (let i = 0; i < nB; i++) { const z = r.z0 + 0.5 + i * 1.6; if (z + 0.9 < r.z1) { table(r.x0 + 0.4, r.x0 + 1.9, z, z + 0.9); spots.branch.push([r.x0 + 2.35, z + 0.45]); hub.br ??= top([r.x0 + 0.4, r.x0 + 1.9, z, z + 0.9]); hub.brN++; } }
     const ax0 = r.x0 + 3.2, aw = r.x1 - ax0 - 0.2, ah = r.z1 - r.z0 - 0.6, rRows = R2 <= 5 ? 1 : R2 <= 12 ? 2 : R2 <= 24 ? 3 : 4, rCols = Math.ceil(R2 / rRows);
     const cw = aw / Math.max(1, rCols), chh = ah / rRows, sw = Math.max(0.3, Math.min(1.7, cw - 0.4)), sd = Math.max(0.3, Math.min(0.7, chh - 0.6)), sh = 1.6;
     for (let i = 0; i < R2; i++) {
@@ -469,7 +489,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   scene.add(fills.build());
   const maxStaff = Math.max(8, ...w.shifts.map(s => PROCESSES.reduce((a, p) => a + (s.staff[p] ?? 0), 0))) + 8;
   const crowd = new Crowd(maxStaff, mat); scene.add(...crowd.group);
-  const flights = new Flights(); scene.add(flights.mesh);
+  const flights = new Flights(); scene.add(flights.mesh, ...flights.walkers);
 
   /* zona elegida: un borde verde que se mueve a la zona */
   const sel = new Group(), sm = new MeshBasicMaterial({ color: C.sel });
@@ -516,8 +536,10 @@ export function selectZone(W: World, key: string | null): void {
 }
 
 /** Recorrido de un evento del reproductor (los mismos que anima el 2D): de dónde sale, a dónde llega, color y tamaño. */
-export function fxPath(W: World, w: Warehouse, kind: Parameters<Fx>[0], a: string | number, b?: string | null): { pts: Vector3[]; color: number; size: Size } | null {
+export function fxPath(W: World, w: Warehouse, kind: Parameters<Fx>[0], a: string | number, b?: string | null): { pts: Vector3[]; color: number; size: Size; who?: ProcessKey } | null {
   const H = W.hub, col = (gi: number) => (w.groups[gi]?.reverify ? C.rv : C.dir), up = (p: Vector3, y: number) => new Vector3(p.x, y, p.z);
+  /** A pie, por el piso: desde donde se para quien trabaja hasta el frente del canasto o la estantería. */
+  const walk = (from: [number, number], to: Vector3, off: number): Vector3[] => { const fz = to.z + (from[1] > to.z ? off : -off); return [new Vector3(from[0], 0, from[1]), new Vector3(from[0], 0, fz), new Vector3(to.x, 0, fz)]; };
   if (kind === 'sort') {
     const t2 = H.bk.get(a as string), gi = +String(a).split('-')[0];
     if (!t2) return null;
@@ -525,9 +547,9 @@ export function fxPath(W: World, w: Warehouse, kind: Parameters<Fx>[0], a: strin
       const [p0, p1] = H.belt, d = p1.clone().sub(p0), u = Math.max(0, Math.min(1, t2.clone().sub(p0).dot(d) / d.lengthSq()));
       return { pts: [p0, p0.clone().addScaledVector(d, u), t2], color: col(gi), size: PKG };
     }
-    const s0 = H.sort[H.next++ % Math.max(1, H.sort.length)];
-    if (!s0) return null;
-    return { pts: [s0, new Vector3(s0.x, 1.1, t2.z + (s0.z > t2.z ? 0.9 : -0.9)), up(t2, 1.1), t2], color: col(gi), size: PKG }; // a mano: sale de la mesa y camina al canasto
+    const k = H.next++ % Math.max(1, H.sort.length), sp = W.spots.sort[k];
+    if (!sp) return null;
+    return { pts: walk(sp, t2, 0.9), color: col(gi), size: PKG, who: 'sort' }; // a mano: sale de su mesa y camina al canasto
   }
   if (kind === 'stage') {
     const gi = a as number, s0 = (b ? H.bk.get(b) : null) ?? H.rv, t2 = H.lane.get(gi);
@@ -537,8 +559,8 @@ export function fxPath(W: World, w: Warehouse, kind: Parameters<Fx>[0], a: strin
     const gi = a as number, s0 = H.lane.get(gi), t2 = H.door.get(gi);
     return s0 && t2 ? { pts: [s0, t2], color: col(gi), size: UNIT } : null;
   }
-  const s0 = H.br, t2 = H.route[a as number];
-  return s0 && t2 ? { pts: [s0, up(s0, 1.2), up(t2, 1.2), t2], color: C.dir, size: PKG } : null;
+  const sp = W.spots.branch[H.next++ % Math.max(1, H.brN)], t2 = H.route[a as number];
+  return sp && t2 && H.brN ? { pts: walk(sp, t2, 0.7), color: C.dir, size: PKG, who: 'branch' } : null;
 }
 
 const trunc = (s: string, n: number): string => (s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s);
@@ -601,7 +623,7 @@ export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, 
   F.done();
   /* personal: los que trabajan con chaleco verde, el resto de su zona en gris */
   const ppl: { x: number; z: number; busy: boolean }[] = [];
-  PROCESSES.forEach(p => { const d = smp?.duty[p] ?? 0, b = smp?.busy[p] ?? 0, sp = W.spots[p]; for (let i = 0; i < d && sp.length; i++) { const [x, z] = sp[i % sp.length]; ppl.push({ x: x + (i >= sp.length ? 0.35 : 0), z, busy: i < b }); } });
+  PROCESSES.forEach(p => { const go = W.flights.walking(p), d = Math.max(0, (smp?.duty[p] ?? 0) - go), b = Math.max(0, (smp?.busy[p] ?? 0) - go), sp = W.spots[p]; for (let i = 0; i < d && sp.length; i++) { const [x, z] = sp[i % sp.length]; ppl.push({ x: x + (i >= sp.length ? 0.35 : 0), z, busy: i < b }); } });
   W.crowd.set(ppl);
   return out;
 }
@@ -675,6 +697,7 @@ export class View3D {
     if (this.world.walls.visible !== this.flags.walls) this.R.shadowMap.needsUpdate = true;
     this.world.walls.visible = this.flags.walls;
     this.world.crowd.group.forEach(o => (o.visible = this.flags.people));
+    this.world.flights.walkers.forEach(o => (o.visible = this.flags.people));
     if (!this.flags.packages) this.world.flights.clear(); // apagados: ni se calculan (bodegas de mucho volumen)
     this.lab.style.display = this.flags.labels ? '' : 'none';
     this.render();
@@ -682,7 +705,7 @@ export class View3D {
   select(key: string | null): void { this.selKey = key; selectZone(this.world, key); this.render(); }
   /** Pone el momento; con `now` (reproduciendo) también avanzan los paquetes que viajan. */
   update(S: PlayState, tNow: number, w: Warehouse, r: SimResult, smp: Sample | null, now?: number): void {
-    this.w = w;
+    this.w = w; this.busy = smp?.busy ?? null;
     const texts = updateWorld(this.world, S, tNow, w, r, smp);
     texts.forEach((lb, key) => this.text(key, lb));
     if (now != null) { this.world.flights.step(now); this.watch(now); }
@@ -704,7 +727,12 @@ export class View3D {
     this.resize();
   }
   /** Eventos del reproductor: cada uno lanza un paquete o una unidad (o 1 de cada N, según el selector). */
-  fx: Fx = (kind, a, b) => { if (!this.flags.packages) return; const p = fxPath(this.world, this.w, kind, a, b); if (p) this.world.flights.offer(p.pts, p.color, p.size, performance.now()); };
+  private busy: Record<ProcessKey, number> | null = null;
+  fx: Fx = (kind, a, b) => {
+    if (!this.flags.packages) return;
+    const p = fxPath(this.world, this.w, kind, a, b);
+    if (p) this.world.flights.offer(p.pts, p.color, p.size, performance.now(), p.who, p.who ? this.busy?.[p.who] ?? 0 : 0);
+  };
   clearFx(): void { this.world.flights.clear(); this.render(); }
   setEvery(n: number): void { this.world.flights.every = Math.max(1, Math.round(n)); }
   private text(key: string, lb: Label): void {
