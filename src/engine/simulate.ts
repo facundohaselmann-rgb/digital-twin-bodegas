@@ -5,7 +5,7 @@
    el trabajo pendiente del sábado/domingo pueda terminarse.
    ===================================================================== */
 import { PROCESSES, type ProcessKey, type TimeKey, type TravelMode, type Warehouse, type Warning } from '../model/types';
-import { assignChutes } from '../model/chutes';
+import { assignChutes, serviceFrac } from '../model/chutes';
 import { distances } from '../model/layout';
 import { DAY, WEEK, hm } from '../model/time';
 import { Deque, EventHeap, mulberry32, percentile, triangular } from './core';
@@ -226,7 +226,6 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
       else if (P.q.length && P.stBusy < P.stations) j = P.q.shift()!;
       else break;
       P.qPk -= j.pk;
-      if (j.cancelled) continue;
       const w = P.idle.pop()!;
       setState(w, 2);
       if (!j.free) P.stBusy++;
@@ -301,11 +300,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   /* ------------------------ paquetes ------------------------ */
   const shareTot = G.reduce((a, g) => a + g.sharePct, 0) || 1;
   const cumG: number[] = []; { let c = 0; G.forEach(g => { c += g.sharePct / shareTot; cumG.push(c); }); }
-  const cumS = G.map(g => {
-    const tw = g.services.reduce((a, s) => a + (s.weight > 0 ? s.weight : 0), 0);
-    let c = 0;
-    return g.services.map(s => (c += tw > 0 ? (s.weight > 0 ? s.weight : 0) / tw : 1 / g.services.length));
-  });
+  const cumS = G.map(g => { let c = 0; return g.services.map((_, si) => (c += serviceFrac(g, si))); });
   const pick = (cum: number[]): number => { const u = rnd(); for (let i = 0; i < cum.length; i++) if (u < cum[i]) return i; return cum.length - 1; };
   const profOf = G.map(g => g.profile ?? W.packageProfile);
   const makePkg = (ti: number): Pkg => {
@@ -597,11 +592,12 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
         at(arr, () => { present[gi].push(tk); L('otA', { g: gi }); tryLoad(gi); branchReturn(gi); });
         at(tk.sched, () => {
           tk.state = 'closing';
-          // lo que no empezó a cargarse vuelve a Stage out para el próximo camión
+          // lo que no empezó a cargarse vuelve a Stage out para el próximo camión y sale de la cola: si quedara, parecería trabajo pendiente
           for (let i = tk.jobs.length - 1; i >= 0; i--) {
             const j = tk.jobs[i] as Job & { unit: Unit };
             if (!j.started && !j.cancelled) { j.cancelled = true; stage[gi].unshift(j.unit); tk.m3 -= j.unit.m3; tk.kg -= j.unit.kg; tk.units--; }
           }
+          { const P = pools.load, keep = [...P.q].filter(j => !j.cancelled); P.q = new Deque<Job>(); keep.forEach(j => P.q.push(j)); }
           if (tk.inflight === 0) depart(tk);
         });
       }
