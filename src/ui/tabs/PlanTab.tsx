@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { SimResult, Sample } from '../../engine/simulate';
 import { PROCESSES, type PlanBackground, type Project, type Warehouse } from '../../model/types';
 import { LayoutEditor } from './LayoutEditor';
-import { ZonePanel } from './ZonePanel';
+import { ChutePanel, ZonePanel } from './ZonePanel';
 import type { Kpis } from '../../engine/kpis';
 import { GOAL } from '../../engine/optimize';
 import type { KpiSummaries } from './ScenariosTab';
@@ -270,7 +270,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
       <div class="planwrap" style={mode === '3d' ? { display: 'none' } : undefined}><svg ref={svgRef} id="plan" xmlns="http://www.w3.org/2000/svg" onClick={pick} /></div>
       {mode === '3d' && <div class="plan3d" ref={hostRef} />}
       {zone && <>
-        <div class={'float ' + side} ref={floatRef}><ZonePanel zone={zone} w={w} r={r} onClose={() => setZone(null)} onGoConfig={onGoConfig} /></div>
+        <div class={'float ' + side} ref={floatRef}>{zone.startsWith('chute:') ? <ChutePanel n={+zone.slice(6)} w={w} r={r} onClose={() => setZone(null)} onGoConfig={onGoConfig} /> : <ZonePanel zone={zone} w={w} r={r} onClose={() => setZone(null)} onGoConfig={onGoConfig} />}</div>
         {leader && <svg class="leader" aria-hidden="true"><path d={leader.d} /><circle cx={leader.x} cy={leader.y} r="4" /></svg>}
       </>}
       {!zone && <button class={'btn sm livebtn' + (live ? ' on' : '')} aria-expanded={live} onClick={toggleLive}>{t('live.toggle')}</button>}

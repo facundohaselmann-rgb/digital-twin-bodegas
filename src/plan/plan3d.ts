@@ -9,6 +9,7 @@ import {
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Sample, SimResult } from '../engine/simulate';
 import { PROCESSES, type Layout, type PlanBackground, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
+import { assignChutes } from '../model/chutes';
 import { DAY, fmtHM, hm } from '../model/time';
 import { nf, t } from '../i18n';
 import { side, viewLayout, type Fx, type PlayState } from './plan';
@@ -19,6 +20,8 @@ const C = {
   table: 0x9a7a52, leg: 0x6f757b, metal: 0x8d9399, tan: 0xc9a46c, uld: 0x7b8086, belt: 0x2e3135, beltFrame: 0xa3a8ae, yellow: 0xeda100,
   truck: 0xf4f4f4, cab: 0x9aa0a6, legs: 0x3a3b3d, head: 0x2b2b2a, idle: 0xb3b7bc,
 };
+/** Color de cada grupo en las bocas del sorter (azul, ámbar, rosa, violeta, negro, verde azulado, verde; después se repiten). */
+const GROUP_C = [0x2a78d6, 0xeda100, 0xe87ba4, 0x6250d6, 0x272726, 0x1a9e8f, 0x76bd1d];
 /** Altura de los muros: cortados para ver adentro. */
 export const WALL_H = 1.4;
 /** A partir de esta distancia de la cámara solo se ven las etiquetas de zona (no las de cada canasto, carril o ruta). */
@@ -118,7 +121,9 @@ class Crowd {
 
 /** Dónde empieza y termina cada movimiento: mesas o inducción, canastos, carriles, andenes y rutas. */
 export interface Hub {
-  sort: Vector3[]; belt: [Vector3, Vector3] | null; bk: Map<string, Vector3>; lane: Map<number, Vector3>; door: Map<number, Vector3>;
+  sort: Vector3[]; belt: [Vector3, Vector3] | null; bk: Map<string, Vector3>;
+  /** Bocas de cada servicio: dónde sale de la cinta y dónde termina la boca. */
+  chute: Map<string, [Vector3, Vector3][]>; lane: Map<number, Vector3>; door: Map<number, Vector3>;
   route: Vector3[]; rv: Vector3 | null; br: Vector3 | null; brN: number; next: number;
 }
 type Size = [number, number, number];
@@ -190,6 +195,8 @@ export interface World {
   scene: Scene; L: Layout; walls: Group; fills: Fills; crowd: Crowd; anchors: Anchor[];
   trucks: Map<string, Object3D>; sel: Group; spots: Record<ProcessKey, [number, number][]>;
   stats: { fixed: number; cages: number; tables: number; chutes: number };
+  /** Bocas del sorter (boca 1 = la primera): dónde están y qué servicios caen en cada una. */
+  chutes: { r: [number, number, number, number]; keys: string[] }[];
   /** Encuadre de cada cámara: centro y tamaño de lo que muestra. */
   views: Record<string, { c: Vector3; s: number }>;
   /** Puntos de origen y destino de los paquetes que se mueven. */
@@ -206,7 +213,8 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   const anchors: Anchor[] = [], trucks = new Map<string, Object3D>(), stats = { fixed: 0, cages: 0, tables: 0, chutes: 0 };
   const spots = Object.fromEntries(PROCESSES.map(p => [p, [] as [number, number][]])) as Record<ProcessKey, [number, number][]>;
   const Z = (kind: ZoneKind, ref = '') => L.zones.find(z => z.kind === kind && z.ref === ref);
-  const hub: Hub = { sort: [], belt: null, bk: new Map(), lane: new Map(), door: new Map(), route: [], rv: null, br: null, brN: 0, next: 0 };
+  const chutes: World['chutes'] = [];
+  const hub: Hub = { sort: [], belt: null, bk: new Map(), chute: new Map(), lane: new Map(), door: new Map(), route: [], rv: null, br: null, brN: 0, next: 0 };
   const top = ([x0, x1, z0, z1]: [number, number, number, number], y = 0.95) => new Vector3((x0 + x1) / 2, y, (z0 + z1) / 2);
   const anchor = (key: string, zone: Zone, level: Anchor['level'], x: number, y: number, z: number) => anchors.push({ key, zone: zoneKey(zone), level, p: new Vector3(x, y, z) });
   const tape = (r: Rect, c: number, t2 = 0.07) => { const y = 0.012; flat.box(r.x0, r.x1, r.z0, r.z0 + t2, 0, y, c); flat.box(r.x0, r.x1, r.z1 - t2, r.z1, 0, y, c); flat.box(r.x0, r.x0 + t2, r.z0, r.z1, 0, y, c); flat.box(r.x1 - t2, r.x1, r.z0, r.z1, 0, y, c); };
@@ -362,11 +370,15 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
       for (let u = u0 + 0.4, k = 0; u < u1 && k < 80; u += 1.25, k++) fix.box(...f.at(u, u + 0.1, bv - 0.45, bv + 0.45), 1.03, 1.035, C.yellow);
       for (let u = u0 + 0.3; u < u1; u += 2.5) for (const dv of [-0.48, 0.42]) fix.box(...f.at(u, u + 0.06, bv + dv, bv + dv + 0.06), 0, 0.88, C.leg);
       const per = Math.ceil(sr.chutes / 2), ind = Math.max(1, sr.inductionPoints), cu0 = u0 + Math.min(ind, 4) * 0.9 + 0.4, pitch = Math.max(0.3, (u1 - cu0) / Math.max(1, per)), cw = Math.min(0.8, pitch - 0.1);
-      for (let i = 0; i < sr.chutes; i++) {
-        // la boca baja hacia los canastos de los grupos (de qué servicio es cada boca llega con el PR de bocas asignadas)
-        const north = i % 2 === 0, u = cu0 + Math.floor(i / 2) * pitch, v0 = north ? bv - 0.55 - 0.9 : bv + 0.55;
-        fix.box(...f.at(u, u + cw, v0, v0 + 0.9), 0.78, 0.82, C.beltFrame); stats.chutes++;
-      }
+      assignChutes(w).forEach((keys, i) => {
+        // cada boca del color del grupo de su servicio (las compartidas, del primero); de punta a punta: de la cinta hacia afuera
+        const north = i % 2 === 0, u = cu0 + Math.floor(i / 2) * pitch, v0 = north ? bv - 0.55 - 0.9 : bv + 0.55, r4 = f.at(u, u + cw, v0, v0 + 0.9);
+        fix.box(...r4, 0.78, 0.82, keys.length ? GROUP_C[+keys[0].split('-')[0] % GROUP_C.length] : C.beltFrame); stats.chutes++;
+        const [bx, bz] = f.pt(u + cw / 2, bv), [ex, ez] = f.pt(u + cw / 2, north ? v0 + 0.1 : v0 + 0.8);
+        keys.forEach(k => (hub.chute.get(k) ?? hub.chute.set(k, []).get(k)!).push([new Vector3(bx, 1.04, bz), new Vector3(ex, 0.85, ez)]));
+        chutes.push({ r: r4, keys });
+        anchor('d:ch:' + i, zs, 'detail', ex, 1.0, ez);
+      });
       for (let i = 0; i < Math.min(ind, 8); i++) {
         const u = u0 + 0.1 + Math.floor(i / 2) * 0.9, north = i % 2 === 0, v0 = north ? bv - 1.25 : bv + 0.55;
         fix.box(...f.at(u, u + 0.6, v0, v0 + 0.7), 0.82, 0.88, C.belt);
@@ -391,6 +403,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
     const r = rect(z), m = g.services.length, cols = Math.max(1, Math.min(m, Math.floor((r.x1 - r.x0 - 0.2) / 1.45))), rows = Math.ceil(m / cols);
     const cw = (r.x1 - r.x0 - 0.2) / cols, ch = Math.min(1.7, (r.z1 - r.z0 - 0.4) / rows), s = Math.max(0.35, Math.min(1.15, cw - 0.3, ch - 0.3)), ht = s >= 0.8 ? 1.05 : 0.8;
     const fromBottom = z.y + z.h / 2 < sortCz; // la zona está arriba del pasillo: los canastos van abajo, del lado del pasillo
+    if (w.sorting.type === 'sorter') flat.box(r.x0 + 0.1, r.x1 - 0.1, fromBottom ? r.z1 - 0.2 : r.z0 + 0.08, fromBottom ? r.z1 - 0.08 : r.z0 + 0.2, 0, 0.01, GROUP_C[gi % GROUP_C.length]); // franja del color de sus bocas
     g.services.forEach((_, j) => {
       const c = j % cols, rr = Math.floor(j / cols), x0 = r.x0 + 0.1 + c * cw + (cw - s) / 2;
       const z0 = fromBottom ? r.z1 - 0.2 - (rr + 1) * ch + (ch - s) / 2 : r.z0 + 0.2 + rr * ch + (ch - s) / 2, key = gi + '-' + j;
@@ -515,7 +528,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   const views: World['views'] = { general, sort: box([zs]) ?? general, stage: box([...laneZ, ...gs.map(g => Z('outDoor', g.id))]) ?? general, branch: box([zb]) ?? general };
 
   return {
-    scene, L, walls, fills, crowd, anchors, trucks, sel, spots, stats, views, hub, flights,
+    scene, L, walls, fills, crowd, anchors, trucks, sel, spots, stats, chutes, views, hub, flights,
     dispose() { scene.traverse(o => { const m = o as Mesh; m.geometry?.dispose(); const mm = m.material; (Array.isArray(mm) ? mm : mm ? [mm] : []).forEach(x => { (x as MeshBasicMaterial).map?.dispose(); x.dispose(); }); }); },
   };
 }
@@ -526,13 +539,21 @@ export function zoneAt(W: World, x: number, z: number): string | null {
   return hit ? zoneKey(hit) : null;
 }
 
+/** Boca del sorter en ese punto, a la altura de las bocas ("chute:N", N desde 1). */
+export function chuteAt(W: World, x: number, z: number): string | null {
+  const i = W.chutes.findIndex(({ r }) => x >= r[0] - 0.05 && x <= r[1] + 0.05 && z >= r[2] - 0.05 && z <= r[3] + 0.05);
+  return i < 0 ? null : 'chute:' + (i + 1);
+}
+
+/** Borde verde alrededor de la zona o la boca elegida. */
 export function selectZone(W: World, key: string | null): void {
-  const z = key ? W.L.zones.find(a => zoneKey(a) === key) : undefined;
-  W.sel.visible = !!z;
-  if (!z) return;
-  const t2 = 0.16, y = 0.03, [a, b, c, d] = W.sel.children as Mesh[];
-  const put = (m: Mesh, x0: number, x1: number, z0: number, z1: number) => { m.scale.set(x1 - x0, y, z1 - z0); m.position.set((x0 + x1) / 2, y / 2, (z0 + z1) / 2); };
-  put(a, z.x, z.x + z.w, z.y, z.y + t2); put(b, z.x, z.x + z.w, z.y + z.h - t2, z.y + z.h); put(c, z.x, z.x + t2, z.y, z.y + z.h); put(d, z.x + z.w - t2, z.x + z.w, z.y, z.y + z.h);
+  const z = key ? W.L.zones.find(a => zoneKey(a) === key) : undefined, ch = key?.startsWith('chute:') ? W.chutes[+key.slice(6) - 1] : undefined;
+  const b = ch ? { x0: ch.r[0], x1: ch.r[1], z0: ch.r[2], z1: ch.r[3], y0: 0.82, t2: 0.06 } : z ? { x0: z.x, x1: z.x + z.w, z0: z.y, z1: z.y + z.h, y0: 0, t2: 0.16 } : null;
+  W.sel.visible = !!b;
+  if (!b) return;
+  const { x0: X0, x1: X1, z0: Z0, z1: Z1, y0, t2 } = b, y = 0.03, [m1, m2, m3, m4] = W.sel.children as Mesh[];
+  const put = (m: Mesh, x0: number, x1: number, z0: number, z1: number) => { m.scale.set(x1 - x0, y, z1 - z0); m.position.set((x0 + x1) / 2, y0 + y / 2, (z0 + z1) / 2); };
+  put(m1, X0, X1, Z0, Z0 + t2); put(m2, X0, X1, Z1 - t2, Z1); put(m3, X0, X0 + t2, Z0, Z1); put(m4, X1 - t2, X1, Z0, Z1);
 }
 
 /** Recorrido de un evento del reproductor (los mismos que anima el 2D): de dónde sale, a dónde llega, color y tamaño. */
@@ -543,9 +564,11 @@ export function fxPath(W: World, w: Warehouse, kind: Parameters<Fx>[0], a: strin
   if (kind === 'sort') {
     const t2 = H.bk.get(a as string), gi = +String(a).split('-')[0];
     if (!t2) return null;
-    if (H.belt) { // por la cinta hasta la altura del canasto y de ahí por la boca
-      const [p0, p1] = H.belt, d = p1.clone().sub(p0), u = Math.max(0, Math.min(1, t2.clone().sub(p0).dot(d) / d.lengthSq()));
-      return { pts: [p0, p0.clone().addScaledVector(d, u), t2], color: col(gi), size: PKG };
+    if (H.belt) { // por la cinta hasta una de las bocas de su servicio, por la boca y de ahí a su canasto
+      const ch = H.chute.get(a as string);
+      if (!ch?.length) return null;
+      const [p, end] = ch[H.next++ % ch.length];
+      return { pts: [H.belt[0], p, end, t2], color: col(gi), size: PKG };
     }
     const k = H.next++ % Math.max(1, H.sort.length), sp = W.spots.sort[k];
     if (!sp) return null;
@@ -587,6 +610,8 @@ export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, 
   F.set('q:sort', q.sort / 800); F.set('q:rv', q.reverify / 300);
   const ST = w.sorting.type;
   out.set('z:sort', { title: ST === 'sorter' ? t('plan.sorter', { b: w.sorting.sorter.chutes }) : ST === 'ptl' ? t('plan.ptl') : t('plan.scan1'), sub: t('plan.queue', { n: nf(q.sort) }), badge: badge('sort') });
+  const svc = (k: string) => { const [gi, si] = k.split('-').map(Number); return gs[gi]?.services[si]?.name ?? ''; };
+  W.chutes.forEach((c, i) => out.set('d:ch:' + i, { title: t('plan.chuteN', { n: i + 1 }), sub: trunc(c.keys.map(svc).join(' · '), 18) }));
   gs.forEach((g, gi) => {
     let sum = 0;
     g.services.forEach((sv, j) => {
@@ -681,8 +706,8 @@ export class View3D {
   private pick(e: PointerEvent): void {
     const b = this.R.domElement.getBoundingClientRect(), p = new Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
     const rc = new Raycaster(); rc.setFromCamera(p, this.cam);
-    const hit = rc.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
-    this.onPick(hit ? zoneAt(this.world, hit.x, hit.z) : null);
+    const atChute = rc.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -0.8), new Vector3()), hit = rc.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
+    this.onPick((atChute && chuteAt(this.world, atChute.x, atChute.z)) || (hit ? zoneAt(this.world, hit.x, hit.z) : null));
   }
   setCamera(c: Cam): void {
     const v = this.world.views[c] ?? this.world.views.general, gen = c === 'general';

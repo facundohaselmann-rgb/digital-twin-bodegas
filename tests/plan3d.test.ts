@@ -3,7 +3,7 @@ import { jamaicaWarehouse, sorterWarehouse } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 import { freshState } from '../src/plan/plan';
-import { buildWorld, fxPath, selectZone, updateWorld, zoneAt } from '../src/plan/plan3d';
+import { buildWorld, chuteAt, fxPath, selectZone, updateWorld, zoneAt } from '../src/plan/plan3d';
 
 describe('plano 3D', () => {
   const w = jamaicaWarehouse(); normalize(w);
@@ -52,6 +52,24 @@ describe('plano 3D', () => {
     const S = buildWorld(ws, null);
     expect(S.stats.chutes).toBe(ws.sorting.sorter.chutes);
     expect(S.stats.cages).toBe(ws.groups.reduce((a, g) => a + g.services.length, 0));
+  });
+  it('bocas asignadas: cada paquete baja por una boca de su servicio; tocar una boca la elige y su etiqueta dice su número y servicio', () => {
+    const ws = sorterWarehouse(); normalize(ws);
+    const S = buildWorld(ws, null), k = S.chutes.findIndex(c => c.keys[0] === '0-0');
+    expect(S.chutes.length).toBe(40);
+    const own = S.chutes.flatMap((c, i) => (c.keys.includes('0-0') ? [i] : []));
+    for (let n = 0; n < own.length * 2; n++) { // va pasando por todas sus bocas
+      const p = fxPath(S, ws, 'sort', '0-0')!, end = p.pts[2], r = S.chutes[own[n % own.length]].r;
+      expect(end.x >= r[0] && end.x <= r[1] && end.z >= r[2] && end.z <= r[3]).toBe(true);
+      expect(p.pts[3]).toBe(S.hub.bk.get('0-0'));
+    }
+    const r = S.chutes[k].r;
+    expect(chuteAt(S, (r[0] + r[1]) / 2, (r[2] + r[3]) / 2)).toBe('chute:' + (k + 1));
+    expect(chuteAt(S, -5, -5)).toBeNull();
+    selectZone(S, 'chute:' + (k + 1)); expect(S.sel.visible).toBe(true);
+    const lb = updateWorld(S, freshState(ws), 0, ws, simulate(ws, { log: false }), null).get('d:ch:' + k)!;
+    expect(lb.title).toContain(String(k + 1));
+    expect(ws.groups[0].services[0].name.startsWith(lb.sub!.replace('…', ''))).toBe(true);
   });
   it('los paquetes que se mueven: de la mesa a su canasto, del carril al camión; 1 de cada N con el selector', () => {
     const gi = w.groups.findIndex(g => g.dest === 'stageout'), F = W.flights;
