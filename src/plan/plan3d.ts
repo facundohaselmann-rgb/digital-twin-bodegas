@@ -10,6 +10,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Sample, SimResult } from '../engine/simulate';
 import { PROCESSES, type Layout, type PlanBackground, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
 import { assignChutes } from '../model/chutes';
+import { inductionAtEnd } from '../model/layout';
 import { DAY, fmtHM, hm } from '../model/time';
 import { nf, t } from '../i18n';
 import { side, viewLayout, type Fx, type PlayState } from './plan';
@@ -230,11 +231,15 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
     fix.box(x0, x0 + 0.03, z0, z0 + s, h - b, h, C.metal); fix.box(x0 + s - 0.03, x0 + s, z0, z0 + s, h - b, h, C.metal);
     stats.cages++;
   };
-  /** Marco de una zona según su lado largo: u a lo largo, v a lo ancho. */
-  const frame = (r: Rect) => {
+  /** Marco de una zona según su lado largo: u a lo largo, v a lo ancho. `flip`: u corre desde la otra punta. */
+  const frame = (r: Rect, flip = false) => {
     const horiz = r.x1 - r.x0 >= r.z1 - r.z0, len = horiz ? r.x1 - r.x0 : r.z1 - r.z0, dep = horiz ? r.z1 - r.z0 : r.x1 - r.x0;
-    const at = (u0: number, u1: number, v0: number, v1: number): [number, number, number, number] => horiz ? [r.x0 + u0, r.x0 + u1, r.z0 + v0, r.z0 + v1] : [r.x0 + v0, r.x0 + v1, r.z0 + u0, r.z0 + u1];
-    const pt = (u: number, v: number): [number, number] => horiz ? [r.x0 + u, r.z0 + v] : [r.x0 + v, r.z0 + u];
+    const m = (u: number): number => (flip ? len - u : u);
+    const at = (u0: number, u1: number, v0: number, v1: number): [number, number, number, number] => {
+      const a = Math.min(m(u0), m(u1)), b = Math.max(m(u0), m(u1));
+      return horiz ? [r.x0 + a, r.x0 + b, r.z0 + v0, r.z0 + v1] : [r.x0 + v0, r.x0 + v1, r.z0 + a, r.z0 + b];
+    };
+    const pt = (u: number, v: number): [number, number] => horiz ? [r.x0 + m(u), r.z0 + v] : [r.x0 + v, r.z0 + m(u)];
     return { len, dep, at, pt };
   };
   /** Fila de mesas a lo largo de la zona; la gente se para adelante. Devuelve las tapas de las mesas y dónde termina la fila. */
@@ -361,7 +366,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   /* sorting de entrada: mesas (manual), mesas con luces (Pick to Light) o cinta con bocas (sorter) */
   const zs = Z('sort');
   if (zs) {
-    const f = frame(rect(zs)), ST = w.sorting.type;
+    const ST = w.sorting.type, f = frame(rect(zs), ST === 'sorter' && inductionAtEnd(L));
     pile('q:sort', ...f.at(0.1, 1.3, Math.max(0.1, f.dep / 2 - 0.6), Math.min(f.dep - 0.1, f.dep / 2 + 0.6)));
     if (ST === 'sorter') {
       const sr = w.sorting.sorter, bv = f.dep / 2, u0 = 1.6, u1 = f.len - 0.3;
