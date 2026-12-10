@@ -11,11 +11,12 @@ describe('catálogo del selector de bodegas', () => {
     COUNTRIES.forEach(c => c.warehouses.forEach(f => expect(f().country).toBe(c.name)));
   });
 
-  it('Pacheco: sorter de 50 bocas, 33 proveedores que salen por camión sin reverificar, y el plano de fondo a la medida del layout', () => {
+  it('Pacheco: sorter de 50 bocas, 32 proveedores que salen por camión sin reverificar, y el plano de fondo a la medida del layout', () => {
     const f = COUNTRIES.find(c => c.code === 'AR')!.warehouses[0], w = f(), plan = f.plan!();
-    expect([w.name, w.sorting.type, w.sorting.sorter.chutes, w.sorting.sorter.machinePerHour]).toEqual(['Pacheco (borrador)', 'sorter', 50, 7500]);
-    expect(w.groups.length).toBe(33);
-    expect(w.groups.every(g => g.dest === 'stageout' && !g.reverify && g.outbound.length === 1)).toBe(true);
+    expect([w.name, w.sorting.type, w.sorting.sorter.chutes, w.sorting.sorter.machinePerHour]).toEqual(['Pacheco', 'sorter', 50, 7500]);
+    expect(w.groups.length).toBe(32); // calibrada: los proveedores de los eventos de Tracking, con su boca y su despacho
+    expect(w.groups.every(g => g.dest === 'stageout' && !g.reverify && g.outbound.length >= 1 && g.services.length === 1)).toBe(true);
+    expect(w.notes).toContain('Tracking');
     expect(w.routes.count).toBe(0);
     expect(plan.w * plan.scale).toBeCloseTo(w.layout!.widthM, 1);
     expect(plan.h * plan.scale).toBeCloseTo(w.layout!.heightM, 1);

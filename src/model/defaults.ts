@@ -1,7 +1,7 @@
 import { autoLayout, DEFAULT_TRAVEL } from './layout';
 import { assignChutes, chuteSpan } from './chutes';
-import { fmtHM } from './time';
 import jamaicaData from './jamaica.json';
+import pachecoData from './pacheco.json';
 import pachecoPlano from '../assets/planos/pacheco.png';
 import { STAFFED, type Fixture, type Layout, type PlanBackground, type Zone, type ZoneKind, type Days, type Destination, type LoadMix, type PackageProfile, type Returns, type ProcessKey, type Project, type SortingGroup, type Warehouse, type Shift, type InboundTruck, type Tri, type TimeKey, type Sorter, type FixedCost, type Discrepancies, type Scenario, type SortingType } from './types';
 
@@ -309,34 +309,27 @@ export function sorterWarehouse(): Warehouse {
   return withLayout(w);
 }
 
-/* Pacheco (Argentina), borrador. Real: el plano (recuadro verde, 62 × 62 m), el sorter (50 bocas más 2 de rechazo, 7.500 paquetes
-   por hora, inducción automática con 10 puestos de volcado) y los 33 proveedores con su parte de un promedio de 29.443 paquetes por día,
-   cada uno con su boca y su despacho. Supuesto hasta tener los datos de Tracking: llegadas, salidas, turnos, dotación y tiempos. */
-const PACHECO_PROVEEDORES: [string, number][] = [
-  ['Sucursal AMBA SUR', 2957], ['Sucursal AMBA NORTE', 2663], ['Llegue Envios', 2548], ['Sucursal CABA', 2178], ['Sucursal ROSARIO', 1668],
-  ['Cordoba Interior', 1449], ['Urbano Argentina UM', 1385], ['Cordoba Capital', 1297], ['Combi Distribuciones', 1275], ['Sucursal CHACO', 1208],
-  ['Sucursal MDQ', 1138], ['SERVILOG', 888], ['Mendoza Capital', 833], ['SERVILOG COMODORO RIVADAVIA', 823], ['MAMAN', 742],
-  ['LA PLATA QLICK', 723], ['Sucursal TUCUMAN', 714], ['Zuiden', 589], ['Mendoza Interior', 570], ['Sucursal SAN JUAN', 492],
-  ['Sucursal SANTA FE', 427], ['JUJUY TRANSPORTE 4V', 379], ['SUR TRANSPORTES', 363], ['QLICK', 350], ['SALTA TRANSPORTE 4V', 330],
-  ['Sucursal SAN LUIS', 269], ['SANTIAGO DEL ESTERO LURO', 232], ['Servilog Bariloche', 221], ['Rutas del Norte', 216], ['DOS LADOS', 215],
-  ['AMBA MAMAN', 212], ['LA PAMPA KLOZER', 80], ['BUSCALIBRE', 9],
-];
+/** Pacheco (Argentina), calibrada con los eventos de Tracking desde el arranque del sorter (npm run calibrar -- tools/paises/argentina.json).
+    Real: el plano (recuadro verde, 62 × 62 m), el sorter (50 bocas más 2 de rechazo, 7.500 paquetes por hora, inducción automática
+    con 10 puestos de volcado), las llegadas, los proveedores (cada uno con su boca y su despacho) y sus salidas, y el perfil del paquete.
+    Supuesto hasta tener la operación: el turno, la dotación y los tiempos de catálogo. */
 export function pachecoWarehouse(): Warehouse {
-  const m = sorterWarehouse(), tot = PACHECO_PROVEEDORES.reduce((a, p) => a + p[1], 0);
-  const f = tot / m.inbound.reduce((a, t) => a + t.packages, 0);
+  return pachecoFrom(pachecoData as CountryData);
+}
+/** Arma Pacheco con sus datos calibrados: lo de cualquier país, más el sorter real, un servicio por proveedor, sin rutas ni reverificación y el layout del plano. */
+export function pachecoFrom(d: CountryData): Warehouse {
+  const c = countryFrom(d);
   const w: Warehouse = {
-    ...m,
-    id: uid('w'), name: 'Pacheco (borrador)', country: 'Argentina',
-    notes: 'Borrador: plano, sorter y proveedores reales (promedio de 29.443 paquetes por día); llegadas, salidas, turnos y dotación supuestos.',
-    inbound: m.inbound.map(t => ({ ...t, packages: Math.round(t.packages * f) })), // las del modelo con sorter, escaladas al promedio real
-    // cada proveedor con su boca y su despacho: una salida por día, escalonadas cada 7 min desde las 19:00
-    groups: PACHECO_PROVEEDORES.map(([n, v], i) => group(n, +(v / tot * 100).toFixed(3), false, 'stageout', fmtHM(19 * 60 + i * 7), [[n, true]])),
+    ...c,
+    name: 'Pacheco', notes: `${d.fuente}. Turno, dotación y tiempos: supuestos de catálogo.`,
+    // cada proveedor con su boca y su despacho
+    groups: c.groups.map(g => ({ ...g, reverify: false, dest: 'stageout' as const, services: [{ id: uid('s'), name: g.name, confirmed: true, weight: 1 }] })),
     routes: { count: 0, windows: [] }, // sin rutas: todo sale por camión
-    times: { ...m.times, induct: { min: 1.5, mode: 2, max: 2.5 } }, // volcado a la cinta: el singulador separa solo
-    capacity: { ...m.capacity, truckM3: 60, truckKg: 15000, stations: { sort: 10, reverify: 1, branch: 1 } },
-    shifts: m.shifts.map(s => ({ ...s, id: uid('t'), staff: staff({ unload: 6, decon: 6, sort: 6, hospital: 2, load: 6 }) })),
+    times: { ...c.times, induct: { min: 1.5, mode: 2, max: 2.5 } }, // volcado a la cinta: el singulador separa solo
+    capacity: { ...c.capacity, stageOutSlots: 8, truckM3: 60, truckKg: 15000 },
     sorting: { type: 'sorter', sorter: { inductionPoints: 10, machinePerHour: 7500, chutes: 50, maxKg: 30, maxLengthCm: 50, maxWidthCm: 40, maxHeightCm: 40, noReadPct: 2 } },
-    returns: { ...m.returns, postmanPct: 0, branchPct: 0 },
+    costs: { ...c.costs, fixed: defaultFixedCosts('large') },
+    returns: { ...c.returns, postmanPct: 0, branchPct: 0 },
   };
   w.layout = pachecoLayout(w);
   return w;

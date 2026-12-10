@@ -63,7 +63,7 @@ describe('plano 3D', () => {
     expect(P.hub.sort).toContain(p.pts[0]);
     expect(p.pts).toContain(P.hub.belt![0]);
     expect(p.pts.length).toBeGreaterThan(6);
-    expect(new Set(wp.groups.map((_, gi) => P.trucks.get('tk:' + gi))).size).toBe(4); // 33 despachos por 4 puertas
+    expect(new Set(wp.groups.map((_, gi) => P.trucks.get('tk:' + gi))).size).toBe(4); // 32 despachos por 4 puertas
     expect(P.anchors.some(a => a.key === 'z:reverify')).toBe(false); // nadie reverifica
     expect(P.anchors.filter(a => a.key.startsWith('d:of:')).length).toBe(2); // las dos oficinas
     expect(P.anchors.filter(a => a.key.startsWith('z:group:')).every(a => a.level === 'detail')).toBe(true); // 33 nombres: de cerca

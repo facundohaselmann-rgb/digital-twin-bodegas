@@ -1,0 +1,3306 @@
+{
+ "pais": "Argentina",
+ "operacion": {
+  "sorting": "sorter",
+  "estaciones": {
+   "sort": 10,
+   "reverify": 1,
+   "branch": 1
+  },
+  "turno": {
+   "nombre": "Turno continuo (24 h)",
+   "dias": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "inicio": "00:00",
+   "fin": "00:00",
+   "horasExtra": 0,
+   "costoHora": 5,
+   "productividad": 100,
+   "personas": {
+    "unload": 6,
+    "decon": 6,
+    "sort": 6,
+    "hospital": 2,
+    "load": 6
+   },
+   "nota": "Supuesto hasta tener la operación: el sorter escanea de lunes a sábado y los domingos también se despacha (RC-0), así que se cubren los 7 días las 24 h; 6 personas por proceso en todo momento."
+  }
+ },
+ "fuente": "Eventos de Tracking de Argentina, semanas del 28/11/2026 (153268 paquetes)",
+ "packageProfile": {
+  "weightKg": 1.2,
+  "lengthCm": 35,
+  "widthCm": 26,
+  "heightCm": 12,
+  "variationPct": 60
+ },
+ "inbound": [
+  {
+   "name": "Lun 1",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "09:03",
+   "packages": 2359,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 2",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "09:04",
+   "packages": 2418,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 3",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "09:07",
+   "packages": 260,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 4",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "09:54",
+   "packages": 2099,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 5",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "10:00",
+   "packages": 4933,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 6",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "10:14",
+   "packages": 1904,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 7",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "10:26",
+   "packages": 724,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 8",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "10:53",
+   "packages": 52,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 9",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "11:15",
+   "packages": 1774,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 10",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "13:01",
+   "packages": 270,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 11",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "13:07",
+   "packages": 234,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 12",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "14:48",
+   "packages": 76,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 13",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "15:53",
+   "packages": 1667,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 14",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "17:05",
+   "packages": 1723,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 15",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "17:23",
+   "packages": 2076,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 16",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "21:04",
+   "packages": 46,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 17",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:04",
+   "packages": 1565,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 18",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:07",
+   "packages": 1142,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 19",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:15",
+   "packages": 1659,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 20",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:25",
+   "packages": 1797,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 21",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:33",
+   "packages": 1702,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Lun 22",
+   "days": [
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:58",
+   "packages": 57,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mar 1",
+   "days": [
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "01:02",
+   "packages": 1680,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mar 2",
+   "days": [
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "02:10",
+   "packages": 1815,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mar 3",
+   "days": [
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "17:30",
+   "packages": 1379,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mar 4",
+   "days": [
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "17:38",
+   "packages": 1248,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mié 1",
+   "days": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "19:33",
+   "packages": 1849,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mié 2",
+   "days": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "20:54",
+   "packages": 1028,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mié 3",
+   "days": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "21:24",
+   "packages": 31,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mié 4",
+   "days": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:12",
+   "packages": 2953,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mié 5",
+   "days": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:19",
+   "packages": 2179,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Mié 6",
+   "days": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:26",
+   "packages": 29,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 1",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "01:26",
+   "packages": 1702,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 2",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "01:58",
+   "packages": 2322,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 3",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "02:05",
+   "packages": 937,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 4",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "02:39",
+   "packages": 2214,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 5",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "02:40",
+   "packages": 2265,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 6",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "02:43",
+   "packages": 2347,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 7",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "03:24",
+   "packages": 2847,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 8",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "03:55",
+   "packages": 2437,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 9",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "05:04",
+   "packages": 2417,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 10",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "07:42",
+   "packages": 1503,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 11",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "09:24",
+   "packages": 2841,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 12",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "15:52",
+   "packages": 1738,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 13",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "15:55",
+   "packages": 848,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 14",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "17:01",
+   "packages": 2248,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 15",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "18:03",
+   "packages": 1623,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 16",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "20:01",
+   "packages": 168,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 17",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "20:06",
+   "packages": 907,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 18",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "20:09",
+   "packages": 1924,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 19",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "20:09",
+   "packages": 733,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 20",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:09",
+   "packages": 296,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 21",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:10",
+   "packages": 1525,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 22",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:12",
+   "packages": 1428,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 23",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:14",
+   "packages": 1053,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 24",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:21",
+   "packages": 1861,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Jue 25",
+   "days": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false
+   ],
+   "arrival": "22:29",
+   "packages": 2486,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 1",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "00:33",
+   "packages": 1795,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 2",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "00:35",
+   "packages": 2448,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 3",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "02:17",
+   "packages": 1972,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 4",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "02:24",
+   "packages": 1374,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 5",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "03:03",
+   "packages": 2635,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 6",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "03:14",
+   "packages": 1672,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 7",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "05:43",
+   "packages": 2041,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 8",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "07:07",
+   "packages": 2095,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 9",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "08:52",
+   "packages": 2000,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 10",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "09:32",
+   "packages": 2328,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 11",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "09:48",
+   "packages": 3092,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 12",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "09:54",
+   "packages": 2018,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 13",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "12:01",
+   "packages": 2978,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 14",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "14:09",
+   "packages": 1830,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 15",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "15:06",
+   "packages": 118,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 16",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "17:58",
+   "packages": 846,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 17",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "18:31",
+   "packages": 3282,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 18",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "21:16",
+   "packages": 1321,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 19",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "21:50",
+   "packages": 866,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Vie 20",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false
+   ],
+   "arrival": "22:11",
+   "packages": 784,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 1",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "00:08",
+   "packages": 36,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 2",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "00:10",
+   "packages": 1791,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 3",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:04",
+   "packages": 6,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 4",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:23",
+   "packages": 2973,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 5",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:34",
+   "packages": 119,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 6",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:35",
+   "packages": 67,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 7",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:36",
+   "packages": 160,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 8",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:36",
+   "packages": 1878,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 9",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:38",
+   "packages": 78,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 10",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:41",
+   "packages": 30,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 11",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:42",
+   "packages": 195,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 12",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:47",
+   "packages": 19,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 13",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:47",
+   "packages": 9,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 14",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:48",
+   "packages": 22,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 15",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:50",
+   "packages": 57,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 16",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:52",
+   "packages": 4,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 17",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:53",
+   "packages": 2268,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 18",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "02:55",
+   "packages": 14,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 19",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:01",
+   "packages": 85,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 20",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:01",
+   "packages": 100,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 21",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:02",
+   "packages": 3,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 22",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:02",
+   "packages": 96,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 23",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:02",
+   "packages": 16,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 24",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:02",
+   "packages": 16,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 25",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:03",
+   "packages": 1,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 26",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:03",
+   "packages": 21,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 27",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:04",
+   "packages": 17,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 28",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:05",
+   "packages": 180,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 29",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:05",
+   "packages": 3,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 30",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:06",
+   "packages": 3,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 31",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:08",
+   "packages": 30,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 32",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:08",
+   "packages": 971,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 33",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:23",
+   "packages": 36,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 34",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:27",
+   "packages": 11,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 35",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:28",
+   "packages": 46,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 36",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:29",
+   "packages": 3,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 37",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:29",
+   "packages": 3,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 38",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:32",
+   "packages": 88,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 39",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:32",
+   "packages": 30,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 40",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:34",
+   "packages": 77,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 41",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:38",
+   "packages": 50,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 42",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:48",
+   "packages": 6,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 43",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "03:49",
+   "packages": 12,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 44",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "05:14",
+   "packages": 2713,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 45",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "10:21",
+   "packages": 1558,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 46",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "10:47",
+   "packages": 1281,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 47",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "11:00",
+   "packages": 904,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 48",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "11:01",
+   "packages": 518,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 49",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "11:28",
+   "packages": 1496,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 50",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "11:29",
+   "packages": 2440,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 51",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "13:04",
+   "packages": 2443,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 52",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "14:43",
+   "packages": 1758,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 53",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "15:31",
+   "packages": 1631,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  },
+  {
+   "name": "Sáb 54",
+   "days": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false
+   ],
+   "arrival": "18:04",
+   "packages": 1,
+   "volumeVarPct": 0,
+   "timeVarMin": 0
+  }
+ ],
+ "mix": {
+  "boxes": 100,
+  "uld": 0,
+  "loose": 0
+ },
+ "pkgsPerBox": 14,
+ "groups": [
+  {
+   "name": "Sucursal AMBA NORTE",
+   "sharePct": 9.4,
+   "services": [
+    {
+     "name": "PRIORIDAD 1",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.3,
+    "lengthCm": 35,
+    "widthCm": 26,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+     ],
+     "arrival": "02:04"
+    },
+    {
+     "days": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false
+     ],
+     "arrival": "19:20"
+    }
+   ]
+  },
+  {
+   "name": "Sucursal AMBA SUR",
+   "sharePct": 9.3,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.2,
+    "lengthCm": 34,
+    "widthCm": 26,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+     ],
+     "arrival": "04:03"
+    }
+   ]
+  },
+  {
+   "name": "Sucursal CABA",
+   "sharePct": 8.1,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.6,
+    "lengthCm": 35,
+    "widthCm": 26,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+     ],
+     "arrival": "02:53"
+    }
+   ]
+  },
+  {
+   "name": "Llegue Envios",
+   "sharePct": 8.1,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.1,
+    "lengthCm": 34,
+    "widthCm": 26,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false
+     ],
+     "arrival": "04:33"
+    },
+    {
+     "days": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+     ],
+     "arrival": "19:30"
+    }
+   ]
+  },
+  {
+   "name": "Sucursal ROSARIO",
+   "sharePct": 5.8,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1,
+    "lengthCm": 37,
+    "widthCm": 27,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "19:19"
+    }
+   ]
+  },
+  {
+   "name": "Urbano Argentina UM",
+   "sharePct": 5.1,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1,
+    "lengthCm": 32,
+    "widthCm": 28,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false
+     ],
+     "arrival": "10:31"
+    },
+    {
+     "days": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "13:18"
+    }
+   ]
+  },
+  {
+   "name": "Cordoba Interior",
+   "sharePct": 4.8,
+   "services": [
+    {
+     "name": "Córdoba Interior",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.1,
+    "lengthCm": 33,
+    "widthCm": 27,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "10:57"
+    }
+   ]
+  },
+  {
+   "name": "Cordoba Capital",
+   "sharePct": 4.5,
+   "services": [
+    {
+     "name": "Córdoba Capital",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.1,
+    "lengthCm": 36,
+    "widthCm": 28,
+    "heightCm": 10,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "10:55"
+    }
+   ]
+  },
+  {
+   "name": "Combi Distribuciones",
+   "sharePct": 4.4,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1,
+    "lengthCm": 38,
+    "widthCm": 27,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "19:21"
+    }
+   ]
+  },
+  {
+   "name": "Sucursal CHACO",
+   "sharePct": 4,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 0.9,
+    "lengthCm": 49,
+    "widthCm": 31,
+    "heightCm": 15,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "09:56"
+    }
+   ]
+  },
+  {
+   "name": "MAMAN",
+   "sharePct": 3.7,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.2,
+    "lengthCm": 36,
+    "widthCm": 27,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false
+     ],
+     "arrival": "02:26"
+    }
+   ]
+  },
+  {
+   "name": "SERVILOG",
+   "sharePct": 3.4,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.4,
+    "lengthCm": 33,
+    "widthCm": 27,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "arrival": "09:34"
+    },
+    {
+     "days": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "14:35"
+    }
+   ]
+  },
+  {
+   "name": "SERVILOG COMODORO RIVADAVIA",
+   "sharePct": 3.2,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.3,
+    "lengthCm": 34,
+    "widthCm": 29,
+    "heightCm": 18,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "arrival": "09:21"
+    },
+    {
+     "days": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "14:40"
+    }
+   ]
+  },
+  {
+   "name": "Sucursal MDQ",
+   "sharePct": 2.9,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.2,
+    "lengthCm": 33,
+    "widthCm": 26,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false
+     ],
+     "arrival": "03:01"
+    },
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "19:21"
+    }
+   ]
+  },
+  {
+   "name": "Zuiden",
+   "sharePct": 2.8,
+   "services": [
+    {
+     "name": "BUENOS AIRES",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.5,
+    "lengthCm": 35,
+    "widthCm": 27,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+     ],
+     "arrival": "06:17"
+    }
+   ]
+  },
+  {
+   "name": "Mendoza Capital",
+   "sharePct": 2.8,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1,
+    "lengthCm": 34,
+    "widthCm": 26,
+    "heightCm": 13,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "09:16"
+    }
+   ]
+  },
+  {
+   "name": "LA PLATA QLICK",
+   "sharePct": 2.7,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.2,
+    "lengthCm": 36,
+    "widthCm": 25,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "04:39"
+    }
+   ]
+  },
+  {
+   "name": "Sucursal TUCUMAN",
+   "sharePct": 2.3,
+   "services": [
+    {
+     "name": "SUCURSAL TUCUMAN",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1,
+    "lengthCm": 33,
+    "widthCm": 28,
+    "heightCm": 13,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true
+     ],
+     "arrival": "04:16"
+    }
+   ]
+  },
+  {
+   "name": "Mendoza Interior",
+   "sharePct": 1.7,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 0.9,
+    "lengthCm": 34,
+    "widthCm": 26,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "08:43"
+    }
+   ]
+  },
+  {
+   "name": "Sucursal SAN JUAN",
+   "sharePct": 1.2,
+   "services": [
+    {
+     "name": "Distribución",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1,
+    "lengthCm": 33,
+    "widthCm": 29,
+    "heightCm": 13,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "08:09"
+    }
+   ]
+  },
+  {
+   "name": "SUR TRANSPORTES",
+   "sharePct": 1.2,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.2,
+    "lengthCm": 38,
+    "widthCm": 31,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false
+     ],
+     "arrival": "10:36"
+    },
+    {
+     "days": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false
+     ],
+     "arrival": "15:22"
+    }
+   ]
+  },
+  {
+   "name": "QLICK",
+   "sharePct": 1.2,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.1,
+    "lengthCm": 32,
+    "widthCm": 28,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "04:39"
+    }
+   ]
+  },
+  {
+   "name": "JUJUY TRANSPORTE 4V",
+   "sharePct": 1.1,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 0.9,
+    "lengthCm": 30,
+    "widthCm": 24,
+    "heightCm": 10,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true
+     ],
+     "arrival": "04:23"
+    }
+   ]
+  },
+  {
+   "name": "SALTA TRANSPORTE 4V",
+   "sharePct": 0.9,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.1,
+    "lengthCm": 33,
+    "widthCm": 26,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true
+     ],
+     "arrival": "04:19"
+    }
+   ]
+  },
+  {
+   "name": "DOS LADOS",
+   "sharePct": 0.8,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.1,
+    "lengthCm": 26,
+    "widthCm": 23,
+    "heightCm": 9,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "19:14"
+    }
+   ]
+  },
+  {
+   "name": "Sucursal SAN LUIS",
+   "sharePct": 0.8,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.1,
+    "lengthCm": 31,
+    "widthCm": 26,
+    "heightCm": 13,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true
+     ],
+     "arrival": "09:16"
+    }
+   ]
+  },
+  {
+   "name": "Rutas del Norte",
+   "sharePct": 0.8,
+   "services": [
+    {
+     "name": "RUTAS DEL NORTE",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.1,
+    "lengthCm": 39,
+    "widthCm": 27,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false
+     ],
+     "arrival": "02:59"
+    }
+   ]
+  },
+  {
+   "name": "Servilog Bariloche",
+   "sharePct": 0.8,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.3,
+    "lengthCm": 34,
+    "widthCm": 26,
+    "heightCm": 10,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false
+     ],
+     "arrival": "09:00"
+    },
+    {
+     "days": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "14:41"
+    }
+   ]
+  },
+  {
+   "name": "AMBA MAMAN",
+   "sharePct": 0.8,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1.2,
+    "lengthCm": 44,
+    "widthCm": 29,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+     ],
+     "arrival": "03:15"
+    }
+   ]
+  },
+  {
+   "name": "Sucursal SANTA FE",
+   "sharePct": 0.6,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 0.9,
+    "lengthCm": 38,
+    "widthCm": 28,
+    "heightCm": 11,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+     ],
+     "arrival": "19:25"
+    }
+   ]
+  },
+  {
+   "name": "SANTIAGO DEL ESTERO LURO",
+   "sharePct": 0.6,
+   "services": [
+    {
+     "name": "Distribution",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 0.8,
+    "lengthCm": 47,
+    "widthCm": 28,
+    "heightCm": 12,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true
+     ],
+     "arrival": "04:25"
+    }
+   ]
+  },
+  {
+   "name": "LA PAMPA KLOZER",
+   "sharePct": 0.2,
+   "services": [
+    {
+     "name": "LA PAMPA KLOZER",
+     "weight": 100
+    }
+   ],
+   "profile": {
+    "weightKg": 1,
+    "lengthCm": 46,
+    "widthCm": 31,
+    "heightCm": 17,
+    "variationPct": 60
+   },
+   "dest": "stageout",
+   "reverify": true,
+   "outbound": [
+    {
+     "days": [
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+     ],
+     "arrival": "05:48"
+    }
+   ]
+  }
+ ],
+ "routes": {
+  "count": 1,
+  "windows": []
+ }
+}
