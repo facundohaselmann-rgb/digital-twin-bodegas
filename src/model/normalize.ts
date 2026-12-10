@@ -33,7 +33,9 @@ function layout(L: Layout | null | undefined): Layout | null {
   const widthM = num(L.widthM, 50, 5, 2000), heightM = num(L.heightM, 25, 5, 2000);
   const zones = (Array.isArray(L.zones) ? L.zones : []).filter(z => z && (ZONE_KINDS as readonly string[]).includes(z.kind))
     .map(z => ({ kind: z.kind, ref: String(z.ref ?? ''), x: num(z.x, 0, -widthM, 2 * widthM), y: num(z.y, 0, -heightM, 2 * heightM), w: num(z.w, 1, 0.2, 2000), h: num(z.h, 1, 0.2, 2000) }));
-  return { widthM, heightM, zones };
+  const fixtures = (Array.isArray(L.fixtures) ? L.fixtures : []).filter(f => f && (f.kind === 'office' || f.kind === 'column'))
+    .map(f => ({ kind: f.kind, x: num(f.x, 0, 0, widthM), y: num(f.y, 0, 0, heightM), w: num(f.w, 1, 0.2, widthM), h: num(f.h, 1, 0.2, heightM) }));
+  return fixtures.length ? { widthM, heightM, zones, fixtures } : { widthM, heightM, zones };
 }
 
 /** Corrige valores fuera de rango (en el lugar) y devuelve advertencias para mostrar. */

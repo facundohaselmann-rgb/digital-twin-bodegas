@@ -133,6 +133,12 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
   let h = `<defs><pattern id="pgrid" width="${K}" height="${K}" patternUnits="userSpaceOnUse"><path d="M${K} 0H0V${K}" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern></defs>`;
   h += backgroundSvg(bg);
   h += `<rect class="p-floor${bg ? ' bg' : ''}" x="0" y="0" width="${W}" height="${H}"/><rect class="p-wall" x="0" y="0" width="${W}" height="${H}" rx="4"/>`;
+  /* lo fijo del edificio: oficinas y columnas */
+  (L.fixtures ?? []).forEach(f => {
+    const x = f.x * K, y = f.y * K, fw = f.w * K, fh = f.h * K;
+    h += f.kind === 'column' ? `<rect x="${x}" y="${y}" width="${fw}" height="${fh}" fill="var(--text-2)"/>`
+      : `<rect x="${x}" y="${y}" width="${fw}" height="${fh}" rx="3" fill="var(--surface-2)" stroke="var(--line-2)"/><text class="p-sm" x="${x + 6}" y="${y + 14}">${t('plan.offices')}</text>`;
+  });
 
   /* entrada, desconsolidación y hospital */
   const zi = Z('inbound');
@@ -189,7 +195,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
   });
 
   /* reverificación (Scan 2) */
-  const zr = Z('reverify');
+  const zr = gs.some(g => g.reverify) ? Z('reverify') : undefined; // sin grupos que reverifiquen, Scan 2 no se dibuja
   if (zr) {
     const r = R(zr), n = w.capacity.stations.reverify, vert = r.h >= r.w;
     G.rvC = [r.x + r.w / 2, r.y + r.h / 2];

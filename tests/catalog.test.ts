@@ -26,6 +26,9 @@ describe('catálogo del selector de bodegas', () => {
       expect(z.x >= 0 && z.y >= 0 && z.x + z.w <= L.widthM && z.y + z.h <= L.heightM, g.name + ' ' + k).toBe(true);
     }
     expect(newProject(w, plan).plan).toEqual(plan);
+    expect(L.fixtures!.map(f => f.kind).sort()).toEqual(['column', 'column', 'office', 'office']); // columnas y oficinas del plano
+    const n = structuredClone(w); normalize(n);
+    expect(n.layout!.fixtures).toEqual(L.fixtures); // se guardan y vuelven a abrir
   });
 
   it('costos fijos de catálogo por tamaño: manual chico < Modelo (PTL) < sorter', () => {

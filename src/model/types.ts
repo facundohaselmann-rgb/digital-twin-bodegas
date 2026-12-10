@@ -150,7 +150,9 @@ export const ZONE_KINDS = ['inbound', 'decon', 'sort', 'hospital', 'reverify', '
 export type ZoneKind = typeof ZONE_KINDS[number];
 /** Rectángulo en metros; (0,0) es la esquina superior izquierda de la bodega. */
 export interface Zone { kind: ZoneKind; ref: string; x: number; y: number; w: number; h: number }
-export interface Layout { widthM: number; heightM: number; zones: Zone[] }
+/** Lo fijo del edificio que no es una zona de trabajo (oficinas y columnas): solo se dibuja, no cambia la simulación. */
+export interface Fixture { kind: 'office' | 'column'; x: number; y: number; w: number; h: number }
+export interface Layout { widthM: number; heightM: number; zones: Zone[]; fixtures?: Fixture[] }
 
 export type TravelMode = 'walk' | 'cart' | 'jack';
 /** Tramos con medio de transporte elegible (el sorting es siempre a pie y los ULD van siempre en transpaleta). */

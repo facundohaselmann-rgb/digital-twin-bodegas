@@ -53,7 +53,7 @@ export function fitPlan(p: Project, bg: PlanBackground, f = 1): void {
     const L = ensureLayout(s.warehouse);
     L.widthM = bg.w * bg.scale;
     L.heightM = bg.h * bg.scale;
-    if (f !== 1) L.zones.forEach(z => { z.x *= f; z.y *= f; z.w *= f; z.h *= f; });
+    if (f !== 1) [...L.zones, ...(L.fixtures ?? [])].forEach(z => { z.x *= f; z.y *= f; z.w *= f; z.h *= f; });
   });
 }
 

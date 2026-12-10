@@ -382,7 +382,7 @@ const D: Record<string, [string, string]> = {
   'per.customer': ['por cliente', 'per customer'],
   'z.shelf': ['Estantería de retiro (LM-4)', 'Pickup shelf (LM-4)'], 'z.returns': ['Retornos (RT-1)', 'Returns (RT-1)'], 'z.rt2Door': ['Puerta RT-2', 'RT-2 door'],
   'ed.dShelf': ['Branch → estantería', 'Branch → shelf'], 'ed.dExpired': ['Estantería → retornos', 'Shelf → returns'], 'ed.dHospRet': ['Hospital → retornos', 'Hospital → returns'], 'ed.dRt2': ['Retornos → puerta RT-2', 'Returns → RT-2 door'],
-  'plan.shelf': ['ESTANTERÍA', 'SHELF'], 'plan.shelfSub': ['retiro por clientes (LM-4)', 'customer pickup (LM-4)'], 'plan.shelfN': ['{n} paquetes', '{n} packages'],
+  'plan.offices': ['Oficinas', 'Offices'], 'plan.shelf': ['ESTANTERÍA', 'SHELF'], 'plan.shelfSub': ['retiro por clientes (LM-4)', 'customer pickup (LM-4)'], 'plan.shelfN': ['{n} paquetes', '{n} packages'],
   'plan.returns': ['RETORNOS', 'RETURNS'], 'plan.returnsSub': ['RT-1 · baja prioridad', 'RT-1 · low priority'], 'plan.rtQueue': ['{n} por clasificar', '{n} to sort'], 'plan.rtBoxes': ['{n} cajas llenas', '{n} full boxes'], 'plan.rt2Here': ['camión cargando', 'truck loading'],
   'cfg.returns': ['Retornos', 'Returns'], 'cfg.returnsSub': ['Devoluciones de carteros (DV-1 → estantería LM-4), de sucursales y del hospital. RT-1 y RT-2 son de baja prioridad: los hace quien está ocioso.', 'Postman returns (DV-1 → LM-4 shelf), branch returns and hospital destruction. RT-1 and RT-2 are low priority: done by idle staff.'],
   'cfg.retPostman': ['% que devuelve el cartero', '% returned by postmen'], 'cfg.retBranch': ['% que vuelve de sucursales', '% returned by branches'], 'cfg.retDestroy': ['% a destrucción en RT-1', '% to destruction in RT-1'],
