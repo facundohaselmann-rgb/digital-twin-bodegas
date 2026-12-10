@@ -1,13 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTRIES, MODELS } from '../src/model/defaults';
+import { COUNTRIES, MODELS, newProject } from '../src/model/defaults';
+import { inductionAtEnd } from '../src/model/layout';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 
 describe('catálogo del selector de bodegas', () => {
-  it('7 países; solo Jamaica tiene datos (el resto, «Próximamente»), con el nombre del país', () => {
+  it('7 países; Argentina y Jamaica tienen datos (el resto, «Próximamente»), cada bodega con su país', () => {
     expect(COUNTRIES.map(c => c.name)).toEqual(['Argentina', 'Colombia', 'Costa Rica', 'El Salvador', 'Jamaica', 'Perú', 'República Dominicana']);
-    expect(COUNTRIES.filter(c => c.warehouses.length).map(c => c.code)).toEqual(['JM']);
-    COUNTRIES.forEach(c => c.warehouses.forEach(f => { const w = f(); expect([w.name, w.country]).toEqual([c.name, c.name]); }));
+    expect(COUNTRIES.filter(c => c.warehouses.length).map(c => c.code)).toEqual(['AR', 'JM']);
+    COUNTRIES.forEach(c => c.warehouses.forEach(f => expect(f().country).toBe(c.name)));
+  });
+
+  it('Pacheco: sorter de 50 bocas, 33 proveedores que salen por camión sin reverificar, y el plano de fondo a la medida del layout', () => {
+    const f = COUNTRIES.find(c => c.code === 'AR')!.warehouses[0], w = f(), plan = f.plan!();
+    expect([w.name, w.sorting.type, w.sorting.sorter.chutes, w.sorting.sorter.machinePerHour]).toEqual(['Pacheco (borrador)', 'sorter', 50, 7500]);
+    expect(w.groups.length).toBe(33);
+    expect(w.groups.every(g => g.dest === 'stageout' && !g.reverify && g.outbound.length === 1)).toBe(true);
+    expect(w.routes.count).toBe(0);
+    expect(plan.w * plan.scale).toBeCloseTo(w.layout!.widthM, 1);
+    expect(plan.h * plan.scale).toBeCloseTo(w.layout!.heightM, 1);
+    expect(inductionAtEnd(w.layout!)).toBe(true); // la inducción, a la derecha como en el plano
+    const L = w.layout!; // cada proveedor tiene su zona de contenedores, su carril y su puerta, adentro del depósito
+    for (const g of w.groups) for (const k of ['group', 'stage', 'outDoor']) {
+      const z = L.zones.find(a => a.kind === k && a.ref === g.id)!;
+      expect(z.x >= 0 && z.y >= 0 && z.x + z.w <= L.widthM && z.y + z.h <= L.heightM, g.name + ' ' + k).toBe(true);
+    }
+    expect(newProject(w, plan).plan).toEqual(plan);
   });
 
   it('costos fijos de catálogo por tamaño: manual chico < Modelo (PTL) < sorter', () => {

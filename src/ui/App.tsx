@@ -7,7 +7,7 @@ import { ReportTab } from './tabs/ReportTab';
 import { ScenariosTab, type Comparison, type KpiSummaries } from './tabs/ScenariosTab';
 import { useOptimizer } from './tabs/Optimize';
 import { getLang, nf, setLang, t, type Lang } from '../i18n';
-import type { Project, Warehouse, Warning } from '../model/types';
+import type { PlanBackground, Project, Warehouse, Warning } from '../model/types';
 import { newProject, uid } from '../model/defaults';
 import { StartScreen } from './StartScreen';
 import { normalize } from '../model/normalize';
@@ -150,9 +150,9 @@ export function App() {
       catch (e) { if ((e as Error).name !== 'AbortError') say(t('file.invalid')); }
     } else fileRef.current?.click();
   };
-  const doNew = (w: Warehouse) => {
+  const doNew = (w: Warehouse, plan?: PlanBackground) => {
     if (dirty && !confirm(t('file.confirmNew'))) return;
-    setProject(newProject(w));
+    setProject(newProject(w, plan ?? null));
     setStart(false);
     setHasProject(true);
     setTab('plan');

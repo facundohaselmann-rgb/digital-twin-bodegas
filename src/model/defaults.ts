@@ -1,6 +1,9 @@
 import { autoLayout, DEFAULT_TRAVEL } from './layout';
+import { assignChutes } from './chutes';
+import { fmtHM } from './time';
 import jamaicaData from './jamaica.json';
-import { STAFFED, type Days, type Destination, type LoadMix, type PackageProfile, type Returns, type ProcessKey, type Project, type SortingGroup, type Warehouse, type Shift, type InboundTruck, type Tri, type TimeKey, type Sorter, type FixedCost, type Discrepancies, type Scenario, type SortingType } from './types';
+import pachecoPlano from '../assets/planos/pacheco.png';
+import { STAFFED, type Layout, type PlanBackground, type Zone, type ZoneKind, type Days, type Destination, type LoadMix, type PackageProfile, type Returns, type ProcessKey, type Project, type SortingGroup, type Warehouse, type Shift, type InboundTruck, type Tri, type TimeKey, type Sorter, type FixedCost, type Discrepancies, type Scenario, type SortingType } from './types';
 
 let counter = 0;
 export function uid(prefix = 'id'): string {
@@ -306,10 +309,78 @@ export function sorterWarehouse(): Warehouse {
   return withLayout(w);
 }
 
-/** Bodegas reales por país (el nombre de la bodega es el del país) y modelos de referencia del selector de inicio.
-    Un país sin bodegas se muestra como «Próximamente». */
-export const COUNTRIES: { code: string; name: string; warehouses: (() => Warehouse)[] }[] = [
-  { code: 'AR', name: 'Argentina', warehouses: [] },
+/* Pacheco (Argentina), borrador. Real: el plano (recuadro verde, 62 × 62 m), el sorter (50 bocas más 2 de rechazo, 7.500 paquetes
+   por hora, inducción automática con 10 puestos de volcado) y los 33 proveedores con su parte de un promedio de 29.443 paquetes por día,
+   cada uno con su boca y su despacho. Supuesto hasta tener los datos de Tracking: llegadas, salidas, turnos, dotación y tiempos. */
+const PACHECO_PROVEEDORES: [string, number][] = [
+  ['Sucursal AMBA SUR', 2957], ['Sucursal AMBA NORTE', 2663], ['Llegue Envios', 2548], ['Sucursal CABA', 2178], ['Sucursal ROSARIO', 1668],
+  ['Cordoba Interior', 1449], ['Urbano Argentina UM', 1385], ['Cordoba Capital', 1297], ['Combi Distribuciones', 1275], ['Sucursal CHACO', 1208],
+  ['Sucursal MDQ', 1138], ['SERVILOG', 888], ['Mendoza Capital', 833], ['SERVILOG COMODORO RIVADAVIA', 823], ['MAMAN', 742],
+  ['LA PLATA QLICK', 723], ['Sucursal TUCUMAN', 714], ['Zuiden', 589], ['Mendoza Interior', 570], ['Sucursal SAN JUAN', 492],
+  ['Sucursal SANTA FE', 427], ['JUJUY TRANSPORTE 4V', 379], ['SUR TRANSPORTES', 363], ['QLICK', 350], ['SALTA TRANSPORTE 4V', 330],
+  ['Sucursal SAN LUIS', 269], ['SANTIAGO DEL ESTERO LURO', 232], ['Servilog Bariloche', 221], ['Rutas del Norte', 216], ['DOS LADOS', 215],
+  ['AMBA MAMAN', 212], ['LA PAMPA KLOZER', 80], ['BUSCALIBRE', 9],
+];
+export function pachecoWarehouse(): Warehouse {
+  const m = sorterWarehouse(), tot = PACHECO_PROVEEDORES.reduce((a, p) => a + p[1], 0);
+  const f = tot / m.inbound.reduce((a, t) => a + t.packages, 0);
+  const w: Warehouse = {
+    ...m,
+    id: uid('w'), name: 'Pacheco (borrador)', country: 'Argentina',
+    notes: 'Borrador: plano, sorter y proveedores reales (promedio de 29.443 paquetes por día); llegadas, salidas, turnos y dotación supuestos.',
+    inbound: m.inbound.map(t => ({ ...t, packages: Math.round(t.packages * f) })), // las del modelo con sorter, escaladas al promedio real
+    // cada proveedor con su boca y su despacho: una salida por día, escalonadas cada 7 min desde las 19:00
+    groups: PACHECO_PROVEEDORES.map(([n, v], i) => group(n, +(v / tot * 100).toFixed(3), false, 'stageout', fmtHM(19 * 60 + i * 7), [[n, true]])),
+    routes: { count: 0, windows: [] }, // sin rutas: todo sale por camión
+    times: { ...m.times, induct: { min: 1.5, mode: 2, max: 2.5 } }, // volcado a la cinta: el singulador separa solo
+    capacity: { ...m.capacity, truckM3: 60, truckKg: 15000, stations: { sort: 10, reverify: 1, branch: 1 } },
+    shifts: m.shifts.map(s => ({ ...s, id: uid('t'), staff: staff({ unload: 6, decon: 6, sort: 6, hospital: 2, load: 6 }) })),
+    sorting: { type: 'sorter', sorter: { inductionPoints: 10, machinePerHour: 7500, chutes: 50, maxKg: 30, maxLengthCm: 50, maxWidthCm: 40, maxHeightCm: 40, noReadPct: 2 } },
+    returns: { ...m.returns, postmanPct: 0, branchPct: 0 },
+  };
+  w.layout = pachecoLayout(w);
+  return w;
+}
+/** Zonas sobre el recuadro verde del plano, en metros (0,0 = esquina de arriba a la izquierda; las 6 puertas, en la pared de abajo). */
+function pachecoLayout(w: Warehouse): Layout {
+  const H = 62.59, r2 = (x: number) => Math.round(x * 100) / 100;
+  const z = (kind: ZoneKind, ref: string, x: number, y: number, ww: number, h: number): Zone => ({ kind, ref, x: r2(x), y: r2(y), w: r2(ww), h: r2(h) });
+  const S = z('sort', '', 9.4, 11.4, 42.15, 3); // inducción a la derecha (junto a la desconsolidación) y las bocas de 10,4 a 45,9 m, como en el plano
+  const zones: Zone[] = [S,
+    z('decon', '', 50.9, 38.5, 3.4, 9.9),   // puestos de volcado sobre la cinta de alimentación
+    z('hospital', '', 0.4, 9.4, 4.2, 7),    // junto a las bocas de rechazo
+    z('reverify', '', 0.4, 17, 4.2, 2.6),   // nadie reverifica, pero toda bodega tiene la zona
+    z('inbound', '', 3.6, 55, 5.2, H - 55), // puerta 2
+    z('returns', '', 0.4, 46, 3, 7),
+    z('rt2Door', '', 0.9, H - 0.5, 2.4, 0.5)]; // puerta 1
+  // contenedores de cada proveedor junto a sus bocas, del lado de la cinta donde tiene más; misma cuenta de bocas que plan3d.ts
+  const ch = assignChutes(w), xr = S.x + S.w - 0.05, cu0 = 1.6 + Math.min(w.sorting.sorter.inductionPoints, 4) * 0.9 + 0.4;
+  const pitch = (S.w - 0.4 - cu0) / Math.ceil(ch.length / 2), cw = Math.min(0.8, pitch - 0.1);
+  const at = (i: number): [number, number] => { const u = cu0 + Math.floor(i / 2) * pitch; return [xr - u - cw, xr - u]; };
+  w.groups.forEach((g, gi) => {
+    const idx = ch.flatMap((k, i) => (k.some(s => s.startsWith(gi + '-')) ? [i] : []));
+    const up = idx.filter(i => i % 2 === 0), down = idx.filter(i => i % 2 === 1), side = up.length >= down.length ? up : down;
+    const x0 = Math.min(...side.map(i => at(i)[0])), x1 = Math.max(...side.map(i => at(i)[1]));
+    zones.push(z('group', g.id, x0 - 0.2, side === up ? 9.1 : 14.6, x1 - x0 + 0.4, 2.2));
+  });
+  // un carril de Stage out por proveedor en 3 columnas de 11, los de más volumen a la derecha (debajo de sus bocas);
+  // los 33 despachos comparten las puertas 3 a 6: cada carril usa la más cercana a su columna
+  const doors = [12.3, 19.4, 27.3, 32.9];
+  w.groups.forEach((g, gi) => {
+    const col = 2 - Math.floor(gi / 11), row = gi % 11, door = col === 0 ? doors[0] : col === 2 ? doors[3] : doors[1 + (row % 2)];
+    zones.push(z('stage', g.id, 6 + col * 13, 38.5 + row * 1.4, 10, 1.15), z('outDoor', g.id, door - 1.2, H - 0.5, 2.4, 0.5));
+  });
+  return { widthM: 62.17, heightM: H, zones };
+}
+/** Plano real de Pacheco: el recuadro verde en PNG de 1049 × 1056 px (300 dpi de un plano 1:700). */
+export const pachecoPlan = (): PlanBackground => ({ kind: 'image', name: 'Plano Pacheco (recuadro verde)', data: pachecoPlano, w: 1049, h: 1056, scale: 0.05927 });
+
+/** Bodega predefinida; `plan` = su plano de fondo, si lo tiene. */
+export type WhFactory = (() => Warehouse) & { plan?: () => PlanBackground };
+
+/** Bodegas reales por país y modelos de referencia del selector de inicio. Un país sin bodegas se muestra como «Próximamente». */
+export const COUNTRIES: { code: string; name: string; warehouses: WhFactory[] }[] = [
+  { code: 'AR', name: 'Argentina', warehouses: [Object.assign(() => pachecoWarehouse(), { plan: pachecoPlan })] },
   { code: 'CO', name: 'Colombia', warehouses: [] },
   { code: 'CR', name: 'Costa Rica', warehouses: [] },
   { code: 'SV', name: 'El Salvador', warehouses: [] },
@@ -331,8 +402,8 @@ export function defaultScenarios(w: Warehouse): Scenario[] {
   ];
 }
 
-export function newProject(w: Warehouse = jamaicaWarehouse()): Project {
+export function newProject(w: Warehouse = jamaicaWarehouse(), plan: PlanBackground | null = null): Project {
   const now = new Date().toISOString();
   const scenarios = defaultScenarios(w);
-  return { format: 'dtwin', version: 2, name: w.name, createdAt: now, updatedAt: now, warehouse: w, scenarios, activeScenario: scenarios[0].id, plan: null };
+  return { format: 'dtwin', version: 2, name: w.name, createdAt: now, updatedAt: now, warehouse: w, scenarios, activeScenario: scenarios[0].id, plan };
 }
