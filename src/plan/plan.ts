@@ -205,7 +205,8 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
       h += `<rect class="p-belt" x="${r.x}" y="${by}" width="${r.w}" height="14" rx="3"/>${rolls}`;
       G.sortC = [flip ? r.x + r.w - 10 : r.x + 10, by + 7];
       // túnel de lectura y las 2 bocas de rechazo al final, en el mismo lugar que en el 3D (metros desde la punta de la inducción)
-      const sp = chuteSpan(zs.w >= zs.h ? zs.w : zs.h, w.sorting.sorter.chutes, n), ux = (u: number) => (flip ? r.x + r.w - u * K : r.x + u * K);
+      // el 2D dibuja la línea siempre horizontal: su largo es el ancho dibujado, y nada se sale de la línea
+      const lenM = r.w / K, sp = chuteSpan(lenM, w.sorting.sorter.chutes, n), ux = (u: number) => { const v = Math.max(0, Math.min(lenM, u)) * K; return flip ? r.x + r.w - v : r.x + v; };
       const span = (u0: number, u1: number) => [Math.min(ux(u0), ux(u1)), Math.abs(ux(u1) - ux(u0))];
       const [tx, tw] = fl ? span(0.4, 2.0) : span(sp.cu0 - 0.38, sp.cu0 - 0.1);
       h += `<rect class="p-mach" x="${tx}" y="${by - 4}" width="${tw}" height="22" rx="2"><title>${t('plan.tunnel')}</title></rect>`;
