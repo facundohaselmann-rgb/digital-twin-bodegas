@@ -318,13 +318,12 @@ export function pachecoWarehouse(): Warehouse {
 }
 /** Arma Pacheco con sus datos calibrados: lo de cualquier país, más el sorter real, un servicio por proveedor, sin rutas ni reverificación y el layout del plano. */
 export function pachecoFrom(d: CountryData): Warehouse {
-  const c = countryFrom(d), daily = c.groups.find(g => g.outbound.length)?.outbound[0];
+  const c = countryFrom(d);
   const w: Warehouse = {
     ...c,
     name: 'Pacheco', notes: `${d.fuente}. Turno, dotación y tiempos: supuestos de catálogo.`,
-    // cada proveedor con su boca y su despacho; si en las semanas de calibración no tuvo una salida clara, sale con el primero que tiene
-    groups: c.groups.map(g => ({ ...g, reverify: false, dest: 'stageout' as const, services: [{ id: uid('s'), name: g.name, confirmed: true, weight: 1 }],
-      outbound: g.outbound.length || !daily ? g.outbound : [{ ...daily, id: uid('o') }] })),
+    // cada proveedor con su boca y su despacho
+    groups: c.groups.map(g => ({ ...g, reverify: false, dest: 'stageout' as const, services: [{ id: uid('s'), name: g.name, confirmed: true, weight: 1 }] })),
     routes: { count: 0, windows: [] }, // sin rutas: todo sale por camión
     times: { ...c.times, induct: { min: 1.5, mode: 2, max: 2.5 } }, // volcado a la cinta: el singulador separa solo
     capacity: { ...c.capacity, stageOutSlots: 8, truckM3: 60, truckKg: 15000 },

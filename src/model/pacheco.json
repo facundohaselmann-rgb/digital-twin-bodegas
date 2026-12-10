@@ -3297,20 +3297,6 @@
      "arrival": "05:48"
     }
    ]
-  },
-  {
-   "name": "BUSCALIBRE",
-   "sharePct": 0,
-   "services": [
-    {
-     "name": "Distribution",
-     "weight": 100
-    }
-   ],
-   "profile": null,
-   "dest": "stageout",
-   "reverify": true,
-   "outbound": []
   }
  ],
  "routes": {
