@@ -1,8 +1,8 @@
 /* Pantalla de inicio: elegir una bodega real de un país, un modelo de referencia o una bodega en blanco.
    Siempre crea un proyecto nuevo: las bodegas predefinidas no se modifican. */
 import { useMemo, useState } from 'preact/hooks';
-import { blankWarehouse, COUNTRIES, MODELS } from '../model/defaults';
-import type { Warehouse } from '../model/types';
+import { blankWarehouse, COUNTRIES, MODELS, type WhFactory } from '../model/defaults';
+import type { PlanBackground, Warehouse } from '../model/types';
 import { nf, t } from '../i18n';
 import logoWhite from '../assets/mailamericas-logo-white.svg';
 import ar from '../assets/flags/ar.svg';
@@ -22,7 +22,7 @@ type Step = 'home' | 'countries' | 'country' | 'models';
 interface Props {
   /** Proyecto abierto que se puede retomar (null si no hay ninguno). */
   current: { name: string; dirty: boolean } | null;
-  onPick: (w: Warehouse) => void; onContinue: () => void; onOpen: () => void;
+  onPick: (w: Warehouse, plan?: PlanBackground) => void; onContinue: () => void; onOpen: () => void;
 }
 
 export function StartScreen({ current, onPick, onContinue, onOpen }: Props) {
@@ -111,7 +111,7 @@ export function StartScreen({ current, onPick, onContinue, onOpen }: Props) {
 }
 
 /** Tarjeta de una bodega predefinida con su resumen; al elegirla se crea una copia nueva. */
-function WhCard({ make, action, onPick }: { make: () => Warehouse; action: string; onPick: (w: Warehouse) => void }) {
+function WhCard({ make, action, onPick }: { make: WhFactory; action: string; onPick: (w: Warehouse, plan?: PlanBackground) => void }) {
   const w = useMemo(make, [make]);
   const pkgs = w.inbound.reduce((a, i) => a + i.packages * i.days.filter(Boolean).length, 0) * w.volumePct / 100;
   const sorting = t(w.sorting.type === 'manual' ? 'cfg.stManual' : w.sorting.type === 'ptl' ? 'cfg.stPtl' : 'cfg.stSorter');
@@ -123,7 +123,7 @@ function WhCard({ make, action, onPick }: { make: () => Warehouse; action: strin
         <span>{sorting}</span><span>{t('st.pkgs', { n: nf(pkgs) })}</span>
         <span>{t('st.groups', { n: w.groups.length })}</span><span>{t(w.shifts.length === 1 ? 'st.oneShift' : 'st.shifts', { n: w.shifts.length })}</span>
       </div>
-      <button class="btn pri" onClick={() => onPick(make())}>{action}</button>
+      <button class="btn pri" onClick={() => onPick(make(), make.plan?.())}>{action}</button>
     </div>
   );
 }

@@ -36,7 +36,7 @@ await shot('selector.png');
 await pg.click('.st-wh .btn.pri');
 await pg.waitForSelector('.start', { state: 'detached', timeout: 5000 });
 console.log('selector:', opts, 'opciones · modelos', models.join(' / '), '· países', countries.length, '(próximamente', soon + ') · banderas', flagsOk ? 'ok' : 'NO', '· buscar «peru»:', searched, '· bodegas', whs.join(' / '));
-if (opts !== 3 || models.length !== 3 || countries.length !== 7 || soon !== 6 || !flagsOk || searched !== 'PerúPróximamente' || whs.join() !== 'Jamaica') errs.push('el selector de bodegas no muestra lo esperado');
+if (opts !== 3 || models.length !== 3 || countries.length !== 7 || soon !== 5 || !flagsOk || searched !== 'PerúPróximamente' || whs.join() !== 'Jamaica') errs.push('el selector de bodegas no muestra lo esperado');
 const info = await pg.evaluate(() => document.querySelector('.runinfo')?.textContent);
 console.log('runinfo:', info);
 // plano protagonista: menú plegado a íconos, saltar al martes y reproducir un momento
