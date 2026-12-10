@@ -76,6 +76,8 @@ export interface Geo {
   lane: Record<number, { cx: number; cy: number }>;
   door: Record<number, { cx: number; cy: number }>;
   route: Box[];
+  /** Grupos de cada camión dibujado: uno por puerta (los grupos que comparten puerta comparten camión); el id es el del primero. */
+  tk: number[][];
   /** Distintivo de personal de cada proceso: «trabajando / en la zona»; `right`: anclado por su borde derecho. */
   staff: { k: ProcessKey; x: number; y: number; right: boolean }[];
   sortC: [number, number]; rvC: [number, number]; brC: [number, number];
@@ -147,7 +149,7 @@ function feedSvg(f: Feed): string {
 export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
   const L = viewLayout(w), gs = w.groups, so: number[] = [], br: number[] = [];
   gs.forEach((g, i) => (g.dest === 'branch' ? br : so).push(i));
-  const G: Geo = { so, br, bk: {}, lane: {}, door: {}, route: [], staff: [], sortC: [0, 0], rvC: [0, 0], brC: [0, 0] };
+  const G: Geo = { so, br, bk: {}, lane: {}, door: {}, route: [], tk: [], staff: [], sortC: [0, 0], rvC: [0, 0], brC: [0, 0] };
   const vb = planBox(L);
   svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   const Z = (kind: ZoneKind, ref = ''): Zone | undefined => L.zones.find(z => z.kind === kind && z.ref === ref);
@@ -161,6 +163,8 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
     return `<g id="wb${k}" class="w-badge zero" transform="translate(${right ? x - bw : x} ${y})"><title>${t('p.' + k)} · ${t('plan.legendBadge')}</title>`
       + `<rect width="${bw}" height="15" rx="7.5"/><circle class="ico" cx="8.2" cy="5" r="2.3"/><path class="ico" d="M4.5 12.6v-1a3.7 3.7 0 0 1 7.4 0v1z"/><text id="wt${k}" x="14.6" y="11">0/0</text></g>`;
   };
+  /** Distintivo arriba a la derecha de la zona; si no entra al lado del título, abajo a la derecha (como en la desconsolidación). */
+  const cornerBadge = (k: ProcessKey, r: Box, title: string): string => badge(k, r.x + r.w - 5, title.length * 7 + badgeW('0/0') + 18 <= r.w ? r.y + 5 : r.y + r.h - 20, true);
   /** Zona con título; `under`: lo que va entre el fondo y los textos (la cinta que cruza la desconsolidación). */
   const area = (r: Box, title: string, sub = '', under = ''): string => `<rect class="p-area" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"/>${under}<text class="p-az${under ? ' halo' : ''}" x="${r.x + 7}" y="${r.y + 14}">${title}</text>${sub ? `<text class="p-sm" x="${r.x + 7}" y="${r.y + 25}">${sub}</text>` : ''}`;
   const fl = w.sorting.type === 'sorter' ? feedLine(L, w.sorting.sorter.inductionPoints) : null;
@@ -184,12 +188,12 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
     const cols = Math.max(1, Math.floor((r.w - 14) / 11.5)), rows = Math.max(0, Math.floor((r.h - 81) / 11));
     for (let i = 0; i < Math.min(24, cols * rows); i++) h += `<rect id="ibx${i}" class="p-box" x="${r.x + 7 + (i % cols) * 11.5}" y="${r.y + 43 + Math.floor(i / cols) * 11}" width="9" height="9" rx="1.2" style="display:none"/>`;
     h += `<text class="p-md" id="stB" x="${r.x + 7}" y="${r.y + r.h - 32}"></text><text class="p-md" id="stU" x="${r.x + 7}" y="${r.y + r.h - 20}"></text><text class="p-md" id="stL" x="${r.x + 7}" y="${r.y + r.h - 8}"></text>`;
-    h += badge('unload', r.x + r.w - 5, r.y + 5, true);
+    h += cornerBadge('unload', r, t('plan.inbound'));
   }
   const zd = Z('decon');
   if (zd) { const r = R(zd); h += area(r, `<tspan style="font-size:7.6px;letter-spacing:0">${t('plan.decon')}</tspan>`, '', fl ? feedSvg(fl) : '') + (fl ? `<text class="p-val" id="opn" x="${r.x - 6}" y="${r.y + 14}" text-anchor="end"></text>` : `<text class="p-val" id="opn" x="${r.x + 7}" y="${r.y + 36}"></text>`) + badge('decon', r.x + r.w - 5, r.y + r.h - 20, true); }
   const zh = Z('hospital');
-  if (zh) { const r = R(zh); h += area(r, t('plan.hospital')) + `<text class="p-val" id="hos" x="${r.x + 7}" y="${r.y + 36}"></text><text class="p-sm" id="hosd" x="${r.x + 7}" y="${r.y + 50}"></text>` + badge('hospital', r.x + r.w - 5, r.y + 5, true); }
+  if (zh) { const r = R(zh); h += area(r, t('plan.hospital')) + `<text class="p-val" id="hos" x="${r.x + 7}" y="${r.y + 36}"></text><text class="p-sm" id="hosd" x="${r.x + 7}" y="${r.y + 50}"></text>` + cornerBadge('hospital', r, t('plan.hospital')); }
 
   /* sorting de entrada: la cinta existe solo con sorter (manual y Pick to Light se hacen a pie) */
   const zs = Z('sort');
@@ -258,7 +262,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
     h += `<text class="p-az" x="${ux + 2}" y="${uy - 6}">${t('plan.stageout')}</text><text class="p-sm" x="${ux + 82}" y="${uy - 6}">${t('plan.stageoutSub')}</text>`;
     h += badge('load', ux + 42, uy1 + 7) + `<text class="p-az" x="${ux + 2}" y="${uy1 + 18}" style="font-size:9px">${t('plan.load')}</text>`;
   }
-  let dockLabel = false;
+  const doors = new Map<string, number[]>();
   so.forEach(gi => {
     const g = gs[gi], zl = Z('stage', g.id), zo = Z('outDoor', g.id);
     if (zl) {
@@ -270,18 +274,25 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
       for (let i = 0; i < K2; i++) h += `<rect id="sl${gi}_${i}" class="p-slot${g.reverify ? '' : ' dir'}" x="${r.x + 84 + i * (sw + 3)}" y="${r.y + (r.h - shh) / 2}" width="${sw}" height="${shh}" rx="3"/>`;
       h += `<text class="p-ovf" id="lno${gi}" x="${r.x + 86 + K2 * (sw + 3)}" y="${cy + 3}"></text>`;
     }
-    if (zo) {
-      const r = R(zo), cx = r.x + r.w / 2, cy = r.y + r.h / 2, sd = side(zo, L);
-      G.door[gi] = { cx, cy };
-      h += `<rect class="p-dock" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="1"/>`;
-      const tw = 118, th = Math.max(14, Math.min(40, (sd === 'l' || sd === 'r' ? r.h : r.w) - 2));
-      const tx = sd === 'r' ? W + 12 : sd === 'l' ? -12 - tw : cx - tw / 2, ty = sd === 't' ? -12 - th : sd === 'b' ? H + 12 : cy - th / 2;
-      const cab = sd === 'r' ? `<rect x="${tx + tw + 2}" y="${ty + th * 0.15}" width="24" height="${th * 0.7}" rx="4" fill="var(--text-2)" opacity=".7"/>` : sd === 'l' ? `<rect x="${tx - 26}" y="${ty + th * 0.15}" width="24" height="${th * 0.7}" rx="4" fill="var(--text-2)" opacity=".7"/>` : '';
-      h += `<g id="tk${gi}" class="tk"><rect class="b" x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="4"/>${cab}`;
-      h += `<text class="p-md" x="${tx + 8}" y="${ty + th / 2 - (th > 28 ? 2 : -3)}">${esc(trunc(g.name.replace(/ Branch$/, ''), 14))}</text>`;
-      h += (th > 28 ? `<text class="p-sm" id="tks${gi}" x="${tx + 8}" y="${ty + th / 2 + 10}"></text>` : '') + `</g>`;
-      if (!dockLabel) { h += `<text class="p-az" x="${tx}" y="${ty - 6}" style="font-size:9px">${t('plan.dock')}</text>`; dockLabel = true; }
-    }
+    if (zo) { const k = doorKey(zo); (doors.get(k) ?? doors.set(k, []).get(k)!).push(gi); }
+  });
+  let dockLabel = false;
+  const dl = [...doors.values()].map(gis => { const zo = Z('outDoor', gs[gis[0]].id)!, sd = side(zo, L); return { gis, zo, sd, c: (sd === 't' || sd === 'b' ? zo.x + zo.w / 2 : zo.y + zo.h / 2) * K }; }).sort((a, b) => a.c - b.c);
+  dl.forEach(({ gis, zo, sd, c }) => {
+    const r = R(zo), cx = r.x + r.w / 2, cy = r.y + r.h / 2, id = gis[0];
+    // en una pared de arriba o de abajo, el camión no pasa la mitad del camino hasta la puerta de al lado
+    const near = Math.min(Infinity, ...dl.filter(o => o.sd === sd && o.c !== c).map(o => Math.abs(o.c - c)));
+    gis.forEach(gi => { G.door[gi] = { cx, cy }; });
+    G.tk.push(gis);
+    h += `<rect class="p-dock" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="1"/>`;
+    const tw = sd === 't' || sd === 'b' ? Math.max(60, Math.min(118, near - 6)) : 118, th = Math.max(14, Math.min(40, (sd === 'l' || sd === 'r' ? r.h : r.w) - 2));
+    const tx = sd === 'r' ? W + 12 : sd === 'l' ? -12 - tw : cx - tw / 2, ty = sd === 't' ? -12 - th : sd === 'b' ? H + 12 : cy - th / 2;
+    const cab = sd === 'r' ? `<rect x="${tx + tw + 2}" y="${ty + th * 0.15}" width="24" height="${th * 0.7}" rx="4" fill="var(--text-2)" opacity=".7"/>` : sd === 'l' ? `<rect x="${tx - 26}" y="${ty + th * 0.15}" width="24" height="${th * 0.7}" rx="4" fill="var(--text-2)" opacity=".7"/>` : '';
+    h += `<g id="tk${id}" class="tk"><title>${esc(gis.map(gi => gs[gi].name).join(' · '))}</title><rect class="b" x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="4"/>${cab}`;
+    h += `<text class="p-md" id="tkn${id}" x="${tx + 8}" y="${ty + th / 2 - (th > 28 ? 2 : -3)}">${esc(truckName(w, id, gis.length))}</text>`;
+    h += (th > 28 ? `<text class="p-sm" id="tks${id}" x="${tx + 8}" y="${ty + th / 2 + 10}"></text>` : '') + `</g>`;
+    // el título del muelle va afuera: abajo de los camiones si están en la pared de abajo (arriba pisaría la pared)
+    if (!dockLabel) { h += `<text class="p-az" x="${tx}" y="${sd === 'b' ? ty + th + 13 : ty - 6}" style="font-size:9px">${t('plan.dock')}</text>`; dockLabel = true; }
   });
 
   /* Branch: sorting de rutas y lugar de cada ruta hasta que pasa el cartero */
@@ -319,7 +330,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
   if (zrt) {
     const r = R(zrt);
     h += area(r, t('plan.returns'), t('plan.returnsSub')) + `<text class="p-md" id="rtq" x="${r.x + 7}" y="${r.y + 42}"></text><text class="p-md" id="rtb" x="${r.x + 7}" y="${r.y + 56}"></text>`;
-    h += badge('returns', r.x + r.w - 5, r.y + 5, true);
+    h += cornerBadge('returns', r, t('plan.returns'));
   }
   const zr2 = Z('rt2Door');
   if (zr2) {
@@ -354,6 +365,19 @@ function nextArrival(w: Warehouse, gi: number, tNow: number): number | null {
   return best;
 }
 const dayTime = (x: number) => `${t('d' + (Math.floor(x / DAY) % 7))} ${fmtHM(x)}`;
+
+/** Puerta de salida: los grupos con la misma puerta comparten camión (en el 2D y en el 3D). */
+export const doorKey = (z: Zone): string => [z.x, z.y, z.w, z.h].map(v => v.toFixed(1)).join(':');
+/** Nombre en el camión: el del grupo y, si la puerta es compartida, cuántos grupos más la usan. */
+const truckName = (w: Warehouse, gi: number, n: number): string => trunc(w.groups[gi].name.replace(/ Branch$/, ''), n > 1 ? 11 : 14) + (n > 1 ? ` +${n - 1}` : '');
+/** Camión de una puerta: el del grupo que está cargando; si no, el que salió hace menos de 2 h; si no, el próximo en llegar. */
+export function doorTruck(w: Warehouse, S: PlayState, gis: number[], tNow: number): { gi: number; state: '' | 'here' | 'gone'; sub: string } {
+  const here = gis.find(gi => S.tk[gi] === 1), gone = gis.find(gi => S.tkLeft[gi] != null && tNow - S.tkLeft[gi]! < 120);
+  if (here != null) return { gi: here, state: 'here', sub: t('plan.truckHere', { n: nf(S.tkPk[here]) }) };
+  if (gone != null) return { gi: gone, state: 'gone', sub: t('plan.truckGone', { t: fmtHM(S.tkLeft[gone]!) }) };
+  const next = gis.map(gi => [gi, nextArrival(w, gi, tNow)] as const).filter((x): x is readonly [number, number] => x[1] != null).sort((a, b) => a[1] - b[1])[0];
+  return { gi: next?.[0] ?? gis[0], state: '', sub: next ? t('plan.truckWait', { t: dayTime(next[1]) }) : '' };
+}
 
 export function renderPlan(G: Geo, S: PlayState, tNow: number, w: Warehouse, r: SimResult, smp: Sample | null): void {
   const queue = { sort: smp?.wip.sort ?? 0, reverify: smp?.wip.reverify ?? 0, branch: smp?.wip.branch ?? 0 };
@@ -394,10 +418,12 @@ export function renderPlan(G: Geo, S: PlayState, tNow: number, w: Warehouse, r: 
     for (let i = 0; i < K; i++) setCls(`sl${gi}_${i}`, 'p-slot' + (w.groups[gi].reverify ? '' : ' dir') + (i < S.lane[gi] ? ' on' : ''));
     setTxt('lno' + gi, S.lane[gi] > K ? `+${S.lane[gi] - K}` : '');
     setTxt('lnp' + gi, t('plan.pkg', { n: nf(S.lanePk[gi]) }));
-    const here = S.tk[gi] === 1, left = S.tkLeft[gi];
-    setCls('tk' + gi, 'tk' + (here ? ' here' : left != null && tNow - left < 120 ? ' gone' : ''));
-    const nx = nextArrival(w, gi, tNow);
-    setTxt('tks' + gi, here ? t('plan.truckHere', { n: nf(S.tkPk[gi]) }) : left != null && tNow - left < 120 ? t('plan.truckGone', { t: fmtHM(left) }) : nx != null ? t('plan.truckWait', { t: dayTime(nx) }) : '');
+  });
+  G.tk.forEach(gis => {
+    const d = doorTruck(w, S, gis, tNow), id = gis[0];
+    setCls('tk' + id, 'tk' + (d.state ? ' ' + d.state : ''));
+    setTxt('tkn' + id, truckName(w, d.gi, gis.length));
+    setTxt('tks' + id, d.sub);
   });
   const maxR = Math.max(1, ...r.routeTotals.map(x => x / 6));
   G.route.forEach((R, i) => {

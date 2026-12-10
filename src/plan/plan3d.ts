@@ -11,9 +11,8 @@ import type { Sample, SimResult } from '../engine/simulate';
 import { PROCESSES, type Layout, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
 import { assignChutes, chuteSpan, REJECT_M } from '../model/chutes';
 import { feedLine, inductionAtEnd, stripBox, type P2 } from '../model/layout';
-import { DAY, fmtHM, hm } from '../model/time';
 import { nf, t } from '../i18n';
-import { side, viewLayout, type Fx, type PlayState } from './plan';
+import { doorKey, doorTruck, side, viewLayout, type Fx, type PlayState } from './plan';
 
 const C = {
   ground: 0xdcdfe3, floor: 0xf6f6f7, grid: 0xe6e7e9, wall: 0xd5d8dc, frame: 0x272726, tape: 0xc9cbcf, lane: 0xd5d7da, cad: 0x9aa0a6,
@@ -277,7 +276,7 @@ export function buildWorld(w: Warehouse): World {
   /** Camión afuera de una puerta; se muestra cuando está en el andén. Los grupos que comparten puerta comparten camión. */
   const doorTruck = new Map<string, Object3D>();
   const truck = (key: string, zone: Zone, len = 4.2) => {
-    const dk = `${zone.x.toFixed(1)}:${zone.y.toFixed(1)}:${zone.w.toFixed(1)}:${zone.h.toFixed(1)}`, same = doorTruck.get(dk);
+    const dk = doorKey(zone), same = doorTruck.get(dk);
     if (same) { trucks.set(key, same); return false; }
     const sd = side(zone, L), g = new Group(), cx = zone.x + zone.w / 2, cz = zone.y + zone.h / 2, wdt = Math.max(1.2, Math.min(2.4, (sd === 'l' || sd === 'r' ? zone.h : zone.w) - 0.1));
     const body = new Mesh(new BoxGeometry(1, 1, 1), mat(C.truck)), cab = new Mesh(new BoxGeometry(1, 1, 1), mat(C.cab));
@@ -716,11 +715,6 @@ export function fxPath(W: World, w: Warehouse, kind: Parameters<Fx>[0], a: strin
 }
 
 const trunc = (s: string, n: number): string => (s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s);
-function nextArrival(w: Warehouse, gi: number, tNow: number): number | null {
-  let best: number | null = null;
-  for (const o of w.groups[gi].outbound) for (let d = 0; d < 14; d++) { if (!o.days[d % 7]) continue; const x = d * DAY + (hm(o.arrival) ?? 0); if (x > tNow && (best == null || x < best)) best = x; }
-  return best;
-}
 
 /** Pone la escena en el momento del reproductor y devuelve el texto de cada etiqueta (el mismo que el plano 2D). */
 export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, r: SimResult, smp: Sample | null): Map<string, Label> {
@@ -770,11 +764,9 @@ export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, 
   });
   // un camión por puerta: se ve si está el de alguno de sus grupos; la etiqueta (del primer grupo de la puerta) dice cuál está, o el que salió o viene
   byTruck.forEach((gis, tk) => {
-    const here = gis.find(gi => S.tk[gi] === 1), gone = gis.find(gi => S.tkLeft[gi] != null && tNow - S.tkLeft[gi]! < 120);
-    const next = gis.map(gi => [gi, nextArrival(w, gi, tNow)] as const).filter(([, x]) => x != null).sort((a, b) => a[1]! - b[1]!)[0];
-    const gi = here ?? gone ?? next?.[0] ?? gis[0], name = trunc(gs[gi].name.replace(/ Branch$/, ''), 16);
-    tk.visible = here != null;
-    out.set('d:tk:' + gis[0], { title: name, sub: here != null ? t('plan.truckHere', { n: nf(S.tkPk[here]) }) : gone != null ? t('plan.truckGone', { t: fmtHM(S.tkLeft[gone]!) }) : next ? t('plan.truckWait', { t: `${t('d' + (Math.floor(next[1]! / DAY) % 7))} ${fmtHM(next[1]!)}` }) : '' });
+    const d = doorTruck(w, S, gis, tNow);
+    tk.visible = d.state === 'here';
+    out.set('d:tk:' + gis[0], { title: trunc(gs[d.gi].name.replace(/ Branch$/, ''), 16), sub: d.sub });
   });
   out.set('z:stage', { title: t('plan.stageout'), sub: t('plan.pkg', { n: nf(lanePk) }), badge: badge('load') });
   const maxR = Math.max(1, ...r.routeTotals.map(x => x / 6));
