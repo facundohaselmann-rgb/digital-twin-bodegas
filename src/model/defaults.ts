@@ -1,9 +1,9 @@
 import { autoLayout, DEFAULT_TRAVEL } from './layout';
-import { assignChutes } from './chutes';
+import { assignChutes, chuteSpan } from './chutes';
 import { fmtHM } from './time';
 import jamaicaData from './jamaica.json';
 import pachecoPlano from '../assets/planos/pacheco.png';
-import { STAFFED, type Layout, type PlanBackground, type Zone, type ZoneKind, type Days, type Destination, type LoadMix, type PackageProfile, type Returns, type ProcessKey, type Project, type SortingGroup, type Warehouse, type Shift, type InboundTruck, type Tri, type TimeKey, type Sorter, type FixedCost, type Discrepancies, type Scenario, type SortingType } from './types';
+import { STAFFED, type Fixture, type Layout, type PlanBackground, type Zone, type ZoneKind, type Days, type Destination, type LoadMix, type PackageProfile, type Returns, type ProcessKey, type Project, type SortingGroup, type Warehouse, type Shift, type InboundTruck, type Tri, type TimeKey, type Sorter, type FixedCost, type Discrepancies, type Scenario, type SortingType } from './types';
 
 let counter = 0;
 export function uid(prefix = 'id'): string {
@@ -345,7 +345,7 @@ export function pachecoWarehouse(): Warehouse {
 function pachecoLayout(w: Warehouse): Layout {
   const H = 62.59, r2 = (x: number) => Math.round(x * 100) / 100;
   const z = (kind: ZoneKind, ref: string, x: number, y: number, ww: number, h: number): Zone => ({ kind, ref, x: r2(x), y: r2(y), w: r2(ww), h: r2(h) });
-  const S = z('sort', '', 9.4, 11.4, 42.15, 3); // inducción a la derecha (junto a la desconsolidación) y las bocas de 10,4 a 45,9 m, como en el plano
+  const S = z('sort', '', 8.33, 11.4, 43.22, 3); // inducción a la derecha (junto a la desconsolidación), bocas de 10,4 a 45,9 m y rechazo a la izquierda, como en el plano
   const zones: Zone[] = [S,
     z('decon', '', 50.9, 38.5, 3.4, 9.9),   // puestos de volcado sobre la cinta de alimentación
     z('hospital', '', 0.4, 9.4, 4.2, 7),    // junto a las bocas de rechazo
@@ -353,15 +353,14 @@ function pachecoLayout(w: Warehouse): Layout {
     z('inbound', '', 3.6, 55, 5.2, H - 55), // puerta 2
     z('returns', '', 0.4, 46, 3, 7),
     z('rt2Door', '', 0.9, H - 0.5, 2.4, 0.5)]; // puerta 1
-  // contenedores de cada proveedor junto a sus bocas, del lado de la cinta donde tiene más; misma cuenta de bocas que plan3d.ts
-  const ch = assignChutes(w), xr = S.x + S.w - 0.05, cu0 = 1.6 + Math.min(w.sorting.sorter.inductionPoints, 4) * 0.9 + 0.4;
-  const pitch = (S.w - 0.4 - cu0) / Math.ceil(ch.length / 2), cw = Math.min(0.8, pitch - 0.1);
+  // zona de cada proveedor junto a sus bocas (con sus sacas), del lado de la cinta donde tiene más; las bocas, donde las dibuja el 3D
+  const ch = assignChutes(w), xr = S.x + S.w - 0.05, { cu0, pitch, cw } = chuteSpan(S.w - 0.1, ch.length, w.sorting.sorter.inductionPoints);
   const at = (i: number): [number, number] => { const u = cu0 + Math.floor(i / 2) * pitch; return [xr - u - cw, xr - u]; };
   w.groups.forEach((g, gi) => {
     const idx = ch.flatMap((k, i) => (k.some(s => s.startsWith(gi + '-')) ? [i] : []));
     const up = idx.filter(i => i % 2 === 0), down = idx.filter(i => i % 2 === 1), side = up.length >= down.length ? up : down;
     const x0 = Math.min(...side.map(i => at(i)[0])), x1 = Math.max(...side.map(i => at(i)[1]));
-    zones.push(z('group', g.id, x0 - 0.2, side === up ? 9.1 : 14.6, x1 - x0 + 0.4, 2.2));
+    zones.push(z('group', g.id, x0 - 0.05, side === up ? 9.6 : 14.4, x1 - x0 + 0.1, 1.8));
   });
   // un carril de Stage out por proveedor en 3 columnas de 11, los de más volumen a la derecha (debajo de sus bocas);
   // los 33 despachos comparten las puertas 3 a 6: cada carril usa la más cercana a su columna
@@ -370,7 +369,12 @@ function pachecoLayout(w: Warehouse): Layout {
     const col = 2 - Math.floor(gi / 11), row = gi % 11, door = col === 0 ? doors[0] : col === 2 ? doors[3] : doors[1 + (row % 2)];
     zones.push(z('stage', g.id, 6 + col * 13, 38.5 + row * 1.4, 10, 1.15), z('outDoor', g.id, door - 1.2, H - 0.5, 2.4, 0.5));
   });
-  return { widthM: 62.17, heightM: H, zones };
+  // lo fijo del edificio, del plano: las dos columnas del medio y los dos bloques de oficinas junto a las puertas
+  const fixtures: Fixture[] = [
+    { kind: 'column', x: 15.3, y: 31, w: 0.4, h: 0.4 }, { kind: 'column', x: 30.9, y: 31, w: 0.4, h: 0.4 },
+    { kind: 'office', x: 34.7, y: 56, w: 8, h: H - 56 }, { kind: 'office', x: 50.4, y: 55.7, w: 11.75, h: H - 55.7 },
+  ];
+  return { widthM: 62.17, heightM: H, zones, fixtures };
 }
 /** Plano real de Pacheco: el recuadro verde en PNG de 1049 × 1056 px (300 dpi de un plano 1:700). */
 export const pachecoPlan = (): PlanBackground => ({ kind: 'image', name: 'Plano Pacheco (recuadro verde)', data: pachecoPlano, w: 1049, h: 1056, scale: 0.05927 });

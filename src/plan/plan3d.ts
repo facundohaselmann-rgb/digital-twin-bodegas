@@ -2,15 +2,15 @@
    Lo fijo se agrupa en un objeto por color (un dibujo por color). Lo que cambia (canastos, carriles, rutas, colas)
    son bloques que se llenan: un objeto por contenedor, no por paquete. Las sombras quedan solo en lo fijo. */
 import {
-  BoxGeometry, BufferGeometry, CylinderGeometry, DirectionalLight, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh,
+  BoxGeometry, BufferGeometry, CylinderGeometry, DirectionalLight, Euler, Float32BufferAttribute, Group, HemisphereLight, InstancedMesh,
   LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, PCFShadowMap, PerspectiveCamera,
-  Plane, PlaneGeometry, Raycaster, Scene, SphereGeometry, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, Color,
+  Plane, PlaneGeometry, Quaternion, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer, Color,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Sample, SimResult } from '../engine/simulate';
-import { PROCESSES, type Layout, type PlanBackground, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
-import { assignChutes } from '../model/chutes';
-import { inductionAtEnd } from '../model/layout';
+import { PROCESSES, type Layout, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
+import { assignChutes, chuteSpan, REJECT_M } from '../model/chutes';
+import { inductionAtEnd, zoneGap } from '../model/layout';
 import { DAY, fmtHM, hm } from '../model/time';
 import { nf, t } from '../i18n';
 import { side, viewLayout, type Fx, type PlayState } from './plan';
@@ -20,6 +20,9 @@ const C = {
   rvPatch: 0xfff3ee, rvTape: 0xffb39b, dirPatch: 0xf1f8e8, dirTape: 0xa9d474, rv: 0xff7448, dir: 0x8cc83f, sel: 0x76bd1d,
   table: 0x9a7a52, leg: 0x6f757b, metal: 0x8d9399, tan: 0xc9a46c, uld: 0x7b8086, belt: 0x2e3135, beltFrame: 0xa3a8ae, yellow: 0xeda100,
   truck: 0xf4f4f4, cab: 0x9aa0a6, legs: 0x3a3b3d, head: 0x2b2b2a, idle: 0xb3b7bc,
+  // sorter de banda angosta y su línea de inducción; edificio
+  steel: 0x7d848b, carrier: 0x3a3e43, gap: 0x5b6168, reject: 0x55595e, machine: 0x454b52, tunnel: 0xdde1e5, grating: 0xc4c9cf,
+  bagRim: 0x5f666d, column: 0xb4b8bd, office: 0xe1e3e6, seal: 0x1f2022, leveler: 0x969da4,
 };
 /** Color de cada grupo en las bocas del sorter (azul, ámbar, rosa, violeta, negro, verde azulado, verde; después se repiten). */
 const GROUP_C = [0x2a78d6, 0xeda100, 0xe87ba4, 0x6250d6, 0x272726, 0x1a9e8f, 0x76bd1d];
@@ -32,21 +35,25 @@ type Rect = { x0: number; x1: number; z0: number; z1: number };
 const rect = (z: Zone): Rect => ({ x0: z.x + 0.05, x1: z.x + z.w - 0.05, z0: z.y + 0.05, z1: z.y + z.h - 0.05 });
 export const zoneKey = (z: Zone): string => `${z.kind}:${z.ref}`;
 
-/** Cajas fijas agrupadas por color: cada color es un único InstancedMesh. */
+/** Cajas fijas agrupadas por color: cada color es un único InstancedMesh. Pueden ir giradas (bocas inclinadas, la curva de la cinta). */
 class Batch {
   private by = new Map<number, number[]>();
   constructor(private mat: (c: number) => MeshLambertMaterial) {}
   box(x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, c: number): void {
+    this.slab((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), 0, 0, 0, c);
+  }
+  /** Caja con centro, tamaño y giro (en radianes, sobre x, y y z). */
+  slab(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, rx: number, ry: number, rz: number, c: number): void {
     let a = this.by.get(c);
     if (!a) this.by.set(c, (a = []));
-    a.push((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) || 0.001, Math.abs(y1 - y0) || 0.001, Math.abs(z1 - z0) || 0.001);
+    a.push(cx, cy, cz, sx || 0.001, sy || 0.001, sz || 0.001, rx, ry, rz);
   }
-  get count(): number { let n = 0; this.by.forEach(a => (n += a.length / 6)); return n; }
+  get count(): number { let n = 0; this.by.forEach(a => (n += a.length / 9)); return n; }
   build(shadow: boolean): Group {
-    const g = new Group(), m = new Matrix4(), unit = new BoxGeometry(1, 1, 1);
+    const g = new Group(), m = new Matrix4(), unit = new BoxGeometry(1, 1, 1), q = new Quaternion(), e = new Euler(), p = new Vector3(), s = new Vector3();
     this.by.forEach((a, c) => {
-      const im = new InstancedMesh(unit, this.mat(c), a.length / 6);
-      for (let i = 0; i < a.length; i += 6) im.setMatrixAt(i / 6, m.makeScale(a[i + 3], a[i + 4], a[i + 5]).setPosition(a[i], a[i + 1], a[i + 2]));
+      const im = new InstancedMesh(unit, this.mat(c), a.length / 9);
+      for (let i = 0; i < a.length; i += 9) im.setMatrixAt(i / 9, m.compose(p.set(a[i], a[i + 1], a[i + 2]), q.setFromEuler(e.set(a[i + 6], a[i + 7], a[i + 8])), s.set(a[i + 3], a[i + 4], a[i + 5])));
       im.castShadow = shadow; im.receiveShadow = true;
       g.add(im);
     });
@@ -123,8 +130,10 @@ class Crowd {
 /** Dónde empieza y termina cada movimiento: mesas o inducción, canastos, carriles, andenes y rutas. */
 export interface Hub {
   sort: Vector3[]; belt: [Vector3, Vector3] | null; bk: Map<string, Vector3>;
-  /** Bocas de cada servicio: dónde sale de la cinta y dónde termina la boca. */
-  chute: Map<string, [Vector3, Vector3][]>; lane: Map<number, Vector3>; door: Map<number, Vector3>;
+  /** Con cinta de alimentación: el camino de la cinta desde los puestos de inducción hasta el sorter (después de la curva). */
+  feed: Vector3[];
+  /** Bocas de cada servicio: dónde sale de la cinta, dónde termina la boca y su saca. */
+  chute: Map<string, [Vector3, Vector3, Vector3][]>; lane: Map<number, Vector3>; door: Map<number, Vector3>;
   route: Vector3[]; rv: Vector3 | null; br: Vector3 | null; brN: number; next: number;
 }
 type Size = [number, number, number];
@@ -195,7 +204,7 @@ export interface Label { title: string; sub?: string; badge?: string }
 export interface World {
   scene: Scene; L: Layout; walls: Group; fills: Fills; crowd: Crowd; anchors: Anchor[];
   trucks: Map<string, Object3D>; sel: Group; spots: Record<ProcessKey, [number, number][]>;
-  stats: { fixed: number; cages: number; tables: number; chutes: number };
+  stats: { fixed: number; cages: number; tables: number; chutes: number; bags: number; stations: number };
   /** Bocas del sorter (boca 1 = la primera): dónde están y qué servicios caen en cada una. */
   chutes: { r: [number, number, number, number]; keys: string[] }[];
   /** Encuadre de cada cámara: centro y tamaño de lo que muestra. */
@@ -206,16 +215,16 @@ export interface World {
 }
 
 /** Arma la escena (sin pantalla: se puede usar en las pruebas). */
-export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
+export function buildWorld(w: Warehouse): World {
   const L = viewLayout(w), W = L.widthM, H = L.heightM, gs = w.groups;
   const mats = new Map<number, MeshLambertMaterial>();
   const mat = (c: number) => { let m = mats.get(c); if (!m) mats.set(c, (m = new MeshLambertMaterial({ color: c }))); return m; };
   const scene = new Scene(), fix = new Batch(mat), flat = new Batch(mat), wb = new Batch(mat), fills = new Fills();
-  const anchors: Anchor[] = [], trucks = new Map<string, Object3D>(), stats = { fixed: 0, cages: 0, tables: 0, chutes: 0 };
+  const anchors: Anchor[] = [], trucks = new Map<string, Object3D>(), stats = { fixed: 0, cages: 0, tables: 0, chutes: 0, bags: 0, stations: 0 };
   const spots = Object.fromEntries(PROCESSES.map(p => [p, [] as [number, number][]])) as Record<ProcessKey, [number, number][]>;
   const Z = (kind: ZoneKind, ref = '') => L.zones.find(z => z.kind === kind && z.ref === ref);
   const chutes: World['chutes'] = [];
-  const hub: Hub = { sort: [], belt: null, bk: new Map(), chute: new Map(), lane: new Map(), door: new Map(), route: [], rv: null, br: null, brN: 0, next: 0 };
+  const hub: Hub = { sort: [], belt: null, bk: new Map(), feed: [], chute: new Map(), lane: new Map(), door: new Map(), route: [], rv: null, br: null, brN: 0, next: 0 };
   const top = ([x0, x1, z0, z1]: [number, number, number, number], y = 0.95) => new Vector3((x0 + x1) / 2, y, (z0 + z1) / 2);
   const anchor = (key: string, zone: Zone, level: Anchor['level'], x: number, y: number, z: number) => anchors.push({ key, zone: zoneKey(zone), level, p: new Vector3(x, y, z) });
   const tape = (r: Rect, c: number, t2 = 0.07) => { const y = 0.012; flat.box(r.x0, r.x1, r.z0, r.z0 + t2, 0, y, c); flat.box(r.x0, r.x1, r.z1 - t2, r.z1, 0, y, c); flat.box(r.x0, r.x0 + t2, r.z0, r.z1, 0, y, c); flat.box(r.x1 - t2, r.x1, r.z0, r.z1, 0, y, c); };
@@ -240,7 +249,7 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
       return horiz ? [r.x0 + a, r.x0 + b, r.z0 + v0, r.z0 + v1] : [r.x0 + v0, r.x0 + v1, r.z0 + a, r.z0 + b];
     };
     const pt = (u: number, v: number): [number, number] => horiz ? [r.x0 + m(u), r.z0 + v] : [r.x0 + v, r.z0 + m(u)];
-    return { len, dep, at, pt };
+    return { len, dep, at, pt, horiz };
   };
   /** Fila de mesas a lo largo de la zona; la gente se para adelante. Devuelve las tapas de las mesas y dónde termina la fila. */
   const tables = (z: Zone, n: number, p: ProcessKey, u0 = 0.2): { end: number; tops: [number, number, number, number][] } => {
@@ -265,8 +274,11 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
     }
   };
   const pile = (key: string, x0: number, x1: number, z0: number, z1: number, h = 1.4) => { fix.box(x0, x1, z0, z1, 0, 0.12, C.tan); fills.add(key, x0 + 0.04, x1 - 0.04, z0 + 0.04, z1 - 0.04, 0.12, h, C.tan); };
-  /** Camión afuera de una puerta; se muestra cuando está en el andén. */
+  /** Camión afuera de una puerta; se muestra cuando está en el andén. Los grupos que comparten puerta comparten camión. */
+  const doorTruck = new Map<string, Object3D>();
   const truck = (key: string, zone: Zone, len = 4.2) => {
+    const dk = `${zone.x.toFixed(1)}:${zone.y.toFixed(1)}:${zone.w.toFixed(1)}:${zone.h.toFixed(1)}`, same = doorTruck.get(dk);
+    if (same) { trucks.set(key, same); return false; }
     const sd = side(zone, L), g = new Group(), cx = zone.x + zone.w / 2, cz = zone.y + zone.h / 2, wdt = Math.max(1.2, Math.min(2.4, (sd === 'l' || sd === 'r' ? zone.h : zone.w) - 0.1));
     const body = new Mesh(new BoxGeometry(1, 1, 1), mat(C.truck)), cab = new Mesh(new BoxGeometry(1, 1, 1), mat(C.cab));
     const o = 0.35, horiz = sd === 'l' || sd === 'r', dir = sd === 'r' || sd === 'b' ? 1 : -1;
@@ -279,7 +291,8 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
       g.add(m);
     };
     put(body, a, b, 0.45, 2.1, wdt); put(cab, c0, c1, 0.45, 1.75, wdt * 0.95);
-    g.visible = false; trucks.set(key, g); scene.add(g);
+    g.visible = false; trucks.set(key, g); doorTruck.set(dk, g); scene.add(g);
+    return true;
   };
 
   /* piso, grilla, fondo y muros */
@@ -290,28 +303,27 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
   for (let z = step; z < H; z += step) gl.push(0, 0.003, z, W, 0.003, z);
   const gridG = new BufferGeometry(); gridG.setAttribute('position', new Float32BufferAttribute(gl, 3));
   scene.add(new LineSegments(gridG, new LineBasicMaterial({ color: C.grid })));
-  if (bg?.kind === 'dxf') {
-    const seg: number[] = [];
-    for (const poly of bg.data.split('M').slice(1)) {
-      const n = poly.replace(/L/g, ' ').trim().split(/\s+/).map(Number);
-      for (let i = 2; i + 1 < n.length; i += 2) seg.push(n[i - 2] * bg.scale, 0.004, n[i - 1] * bg.scale, n[i] * bg.scale, 0.004, n[i + 1] * bg.scale);
-    }
-    const cg = new BufferGeometry(); cg.setAttribute('position', new Float32BufferAttribute(seg, 3));
-    scene.add(new LineSegments(cg, new LineBasicMaterial({ color: C.cad })));
-  } else if (bg?.kind === 'image') {
-    const pw = bg.w * bg.scale, ph = bg.h * bg.scale, m = new MeshBasicMaterial({ transparent: true, opacity: 0.55 });
-    new TextureLoader().load(bg.data, tx => { tx.colorSpace = SRGBColorSpace; m.map = tx; m.needsUpdate = true; });
-    const p = new Mesh(new PlaneGeometry(pw, ph), m); p.rotation.x = -Math.PI / 2; p.position.set(pw / 2, 0.002, ph / 2); scene.add(p);
-  }
-  // huecos de las puertas en cada pared: andenes de salida, salida de carteros, RT-2 y la entrada (en la pared más cercana a inbound)
-  const gaps: Record<'l' | 'r' | 't' | 'b', [number, number][]> = { l: [], r: [], t: [], b: [] };
+  // el plano de fondo queda solo en el 2D: en el piso del 3D sus líneas se confunden con lo dibujado
+  // huecos de las puertas en cada pared (andenes de salida, salida de carteros, RT-2 y la entrada), una vez por puerta:
+  // marco, rampa niveladora adentro y burletes y topes afuera
+  const gaps: Record<'l' | 'r' | 't' | 'b', [number, number][]> = { l: [], r: [], t: [], b: [] }, seen = new Set<string>();
   const door = (sd: 'l' | 'r' | 't' | 'b', a: number, b: number) => {
-    const m = (a + b) / 2, hw = Math.max(0.6, (b - a) / 2);
-    gaps[sd].push([m - hw, m + hw]);
-    const pos = sd === 'l' ? 0 : sd === 'r' ? W : sd === 't' ? 0 : H, v = sd === 'l' || sd === 'r';
-    const post = (u: number) => (v ? wb.box(pos - 0.15, pos + 0.15, u - 0.06, u + 0.06, 0, 2.7, C.frame) : wb.box(u - 0.06, u + 0.06, pos - 0.15, pos + 0.15, 0, 2.7, C.frame));
-    post(m - hw); post(m + hw);
-    if (v) wb.box(pos - 0.15, pos + 0.15, m - hw, m + hw, 2.55, 2.7, C.frame); else wb.box(m - hw, m + hw, pos - 0.15, pos + 0.15, 2.55, 2.7, C.frame);
+    const m = (a + b) / 2, hw = Math.max(0.6, (b - a) / 2), dk = `${sd}:${m.toFixed(1)}:${hw.toFixed(1)}`;
+    if (seen.has(dk)) return;
+    seen.add(dk); gaps[sd].push([m - hw, m + hw]);
+    const pos = sd === 'l' ? 0 : sd === 'r' ? W : sd === 't' ? 0 : H, v = sd === 'l' || sd === 'r', out = sd === 'r' || sd === 'b' ? 1 : -1;
+    /** Caja en coordenadas de la puerta: u a lo largo de la pared, n hacia afuera (negativo = adentro). */
+    const at = (u0: number, u1: number, n0: number, n1: number, y0: number, y1: number, c: number) => {
+      const p0 = pos + out * n0, p1 = pos + out * n1;
+      v ? wb.box(Math.min(p0, p1), Math.max(p0, p1), u0, u1, y0, y1, c) : wb.box(u0, u1, Math.min(p0, p1), Math.max(p0, p1), y0, y1, c);
+    };
+    for (const u of [m - hw, m + hw]) at(u - 0.06, u + 0.06, -0.15, 0.15, 0, 2.7, C.frame);
+    at(m - hw, m + hw, -0.15, 0.15, 2.55, 2.7, C.frame);
+    at(m - hw + 0.1, m + hw - 0.1, -2, 0, 0, 0.03, C.leveler); // rampa niveladora
+    at(m - hw + 0.1, m + hw - 0.1, -0.12, 0, 0.03, 0.035, C.yellow);
+    for (const u of [m - hw - 0.2, m + hw]) at(u, u + 0.2, 0.15, 0.45, 0, 2.75, C.seal); // burletes
+    at(m - hw - 0.2, m + hw + 0.2, 0.15, 0.45, 2.55, 2.75, C.seal);
+    for (const u of [m - hw + 0.15, m + hw - 0.4]) at(u, u + 0.25, 0.15, 0.35, 0.95, 1.25, C.seal); // topes
   };
   L.zones.filter(z => z.kind === 'outDoor' || z.kind === 'exit' || z.kind === 'rt2Door').forEach(z => { const sd = side(z, L); sd === 'l' || sd === 'r' ? door(sd, z.y, z.y + z.h) : door(sd, z.x, z.x + z.w); });
   const zin = Z('inbound');
@@ -325,6 +337,14 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
     });
   };
   (['l', 'r', 't', 'b'] as const).forEach(wall);
+  /* lo fijo del edificio: columnas y oficinas (cortadas a la altura de los muros, como los muros) */
+  (L.fixtures ?? []).forEach((f, i) => {
+    if (f.kind === 'column') { wb.box(f.x, f.x + f.w, f.y, f.y + f.h, 0, 3, C.column); return; }
+    const x1 = f.x + f.w, z1 = f.y + f.h, t3 = 0.12;
+    flat.box(f.x, x1, f.y, z1, 0, 0.008, C.office);
+    for (const [a0, a1, b0, b1] of [[f.x, x1, f.y, f.y + t3], [f.x, x1, z1 - t3, z1], [f.x, f.x + t3, f.y, z1], [x1 - t3, x1, f.y, z1]]) wb.box(a0, a1, b0, b1, 0, WALL_H, C.wall);
+    anchors.push({ key: 'd:of:' + i, zone: 'fixture:' + i, level: 'detail', p: new Vector3((f.x + x1) / 2, 1.8, (f.y + z1) / 2) });
+  });
 
   /* zonas pintadas en el piso, con los colores del 2D */
   L.zones.forEach(z => {
@@ -343,16 +363,89 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
     truck('tk:in', zin, 6);
   }
   const zd = Z('decon');
+  /* sorter con la desconsolidación lejos (Pacheco): cinta de alimentación que sale de la desconsolidación, con los puestos de
+     volcado (los puntos de inducción) a los dos lados, y llega con curvas a la punta de la inducción del sorter; antes de la última
+     curva, la plataforma con el separador de pilas y el singulador */
+  const zs = Z('sort'), ST = w.sorting.type, sorterF = zs && ST === 'sorter' ? frame(rect(zs), inductionAtEnd(L)) : null;
+  type P2 = [number, number];
+  const dir = (a: P2, b: P2): P2 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const dist = (a: P2, b: P2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const feed = ((): P2[] | null => {
+    if (!zs || !zd || !sorterF || zoneGap(zd, zs) < 3) return null;
+    const E = sorterF.pt(0, sorterF.dep / 2), rd = rect(zd), dh = rd.x1 - rd.x0 >= rd.z1 - rd.z0, cx = (rd.x0 + rd.x1) / 2, cz = (rd.z0 + rd.z1) / 2;
+    let A: P2 = dh ? [rd.x0, cz] : [cx, rd.z0], B: P2 = dh ? [rd.x1, cz] : [cx, rd.z1];
+    if (dist(A, E) > dist(B, E)) [A, B] = [B, A]; // A: la punta de la desconsolidación del lado del sorter
+    const out: P2[] = [];
+    for (const p of [B, A, (zs.w >= zs.h ? [A[0], E[1]] : [E[0], A[1]]) as P2, E]) { // en ángulo recto, sin puntos repetidos ni en línea
+      if (out.length && dist(p, out[out.length - 1]) < 0.05) continue;
+      if (out.length >= 2) { const a = out[out.length - 2], b = out[out.length - 1]; if ((Math.abs(a[0] - b[0]) < 0.01 && Math.abs(b[0] - p[0]) < 0.01) || (Math.abs(a[1] - b[1]) < 0.01 && Math.abs(b[1] - p[1]) < 0.01)) out.pop(); }
+      out.push(p);
+    }
+    return out.length >= 2 ? out : null;
+  })();
+  if (feed) {
+    const n = feed.length, rad = (i: number) => (i <= 0 || i >= n - 1 ? 0 : Math.min(1, dist(feed[i - 1], feed[i]) / 2, dist(feed[i], feed[i + 1]) / 2));
+    /** Rectángulo a lo largo de un tramo recto: de `d0` a `d1` metros desde `o` en la dirección `d`, y de `l0` a `l1` a lo ancho. */
+    const legRect = (o: P2, d: P2, d0: number, d1: number, l0: number, l1: number): [number, number, number, number] => {
+      const ax = o[0] + d[0] * d0, az = o[1] + d[1] * d0, bx = o[0] + d[0] * d1, bz = o[1] + d[1] * d1, px = -d[1], pz = d[0];
+      const xs = [ax + px * l0, ax + px * l1, bx + px * l0, bx + px * l1], zz = [az + pz * l0, az + pz * l1, bz + pz * l0, bz + pz * l1];
+      return [Math.max(0.05, Math.min(...xs)), Math.min(W - 0.05, Math.max(...xs)), Math.max(0.05, Math.min(...zz)), Math.min(H - 0.05, Math.max(...zz))];
+    };
+    const leg = (o: P2, d: P2, d0: number, d1: number, l0: number, l1: number, y0: number, y1: number, c: number, into = fix) => into.box(...legRect(o, d, d0, d1, l0, l1), y0, y1, c);
+    for (let i = 0; i + 1 < n; i++) { // tramos rectos: bastidor, banda y patas
+      const a = feed[i], d = dir(a, feed[i + 1]), d0 = rad(i), d1 = dist(a, feed[i + 1]) - rad(i + 1);
+      leg(a, d, d0, d1, -0.5, 0.5, 0.72, 0.9, C.steel); leg(a, d, d0, d1, -0.4, 0.4, 0.9, 0.93, C.carrier);
+      for (let t2 = d0 + 0.3; t2 < d1; t2 += 2) for (const l of [-0.47, 0.41]) leg(a, d, t2, t2 + 0.06, l, l + 0.06, 0, 0.72, C.leg);
+    }
+    for (let i = 1; i < n - 1; i++) { // curvas de 90°, en 6 tramos girados
+      const r2 = rad(i), dA = dir(feed[i - 1], feed[i]), dB = dir(feed[i], feed[i + 1]), c = feed[i];
+      const S: P2 = [c[0] - dA[0] * r2, c[1] - dA[1] * r2], O: P2 = [S[0] + dB[0] * r2, S[1] + dB[1] * r2], v1: P2 = [S[0] - O[0], S[1] - O[1]], v2: P2 = [dA[0] * r2, dA[1] * r2];
+      const q = (k: number): P2 => { const a = (k / 6) * Math.PI / 2; return [O[0] + v1[0] * Math.cos(a) + v2[0] * Math.sin(a), O[1] + v1[1] * Math.cos(a) + v2[1] * Math.sin(a)]; };
+      for (let k = 0; k < 6; k++) {
+        const p0 = q(k), p1 = q(k + 1), mx = (p0[0] + p1[0]) / 2, mz = (p0[1] + p1[1]) / 2, ln = dist(p0, p1) + 0.06, yaw = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]);
+        fix.slab(mx, 0.81, mz, 1.0, 0.18, ln, 0, yaw, 0, C.steel); fix.slab(mx, 0.915, mz, 0.8, 0.03, ln, 0, yaw, 0, C.carrier);
+      }
+      const mid = q(3);
+      hub.feed.push(new Vector3(S[0], 0.95, S[1]), new Vector3(mid[0], 0.95, mid[1]), new Vector3(c[0] + dB[0] * r2, 0.95, c[1] + dB[1] * r2));
+    }
+    hub.feed.push(new Vector3(feed[n - 1][0], 1.0, feed[n - 1][1]));
+    // plataforma, singulador y separador de pilas, en el tramo que llega a la última curva (si hay lugar)
+    const k = n >= 3 ? n - 2 : n - 1, o = feed[k], back = dir(feed[k], feed[k - 1]), lk = dist(feed[k - 1], feed[k]), r0 = rad(k);
+    if (lk >= 14) {
+      leg(o, back, -2.8, Math.min(20, lk * 0.62), -2.8, 2.8, 0, 0.012, C.grating, flat);
+      leg(o, back, r0 + 2, r0 + 5.5, -0.8, 0.8, 0.68, 0.95, C.machine);
+      for (const l of [-0.5, -0.03, 0.44]) leg(o, back, r0 + 2.1, r0 + 5.4, l, l + 0.06, 0.95, 0.956, C.gap);
+      const s0 = r0 + 7.5, s1 = r0 + 10;
+      for (const d2 of [s0, s1 - 0.1]) for (const l of [-0.95, 0.85]) leg(o, back, d2, d2 + 0.1, l, l + 0.1, 0, 2.3, C.steel);
+      for (const l of [-0.95, 0.85]) leg(o, back, s0, s1, l, l + 0.1, 2.2, 2.3, C.steel);
+      leg(o, back, s0 + 0.6, s1 - 0.6, -0.6, 0.6, 2.3, 2.7, C.machine);
+    }
+    // puestos de volcado a los dos lados de la cinta, dentro de la desconsolidación: ahí se para quien induce (y al lado, quien abre)
+    const zd2 = zd!, d0 = dir(feed[0], feed[1]), lenD = Math.max(1.2, zd2.w >= zd2.h ? zd2.w : zd2.h), nSt = Math.max(1, Math.min(10, w.sorting.sorter.inductionPoints));
+    const pairs = Math.ceil(nSt / 2), gap2 = (lenD - 1) / pairs, px = -d0[1], pz = d0[0];
+    for (let i = 0; i < nSt; i++) {
+      const a = 0.6 + (Math.floor(i / 2) + 0.5) * gap2, sd = i % 2 ? 1 : -1, cx = feed[0][0] + d0[0] * a, cz = feed[0][1] + d0[1] * a;
+      leg(feed[0], d0, a - 0.35, a + 0.35, sd * 0.62, sd * 1.32, 0, 0.12, C.machine); // tarima del puesto
+      fills.add(`op${i}`, ...legRect(feed[0], d0, a - 0.2, a + 0.2, sd * 0.05, sd * 0.4), 0.94, 0.32, C.tan); // la caja que se vuelca
+      spots.sort.push([cx + px * sd * 1.0, cz + pz * sd * 1.0]); spots.decon.push([cx + px * sd * 1.75 + d0[0] * 0.3, cz + pz * sd * 1.75 + d0[1] * 0.3]);
+      hub.sort.push(new Vector3(cx, 0.95, cz)); stats.stations++;
+    }
+    // lo que espera para inducir: en la cola de la cinta
+    leg(feed[0], d0, -1.5, -0.3, -0.6, 0.6, 0, 0.12, C.tan);
+    fills.add('q:sort', ...legRect(feed[0], d0, -1.46, -0.34, -0.56, 0.56), 0.12, 1.4, C.tan);
+  }
   if (zd) {
-    const f = frame(rect(zd)), n = Math.max(1, Math.min(3, Math.floor(f.len / 1.6)));
-    // cajas que se están abriendo: dos por mesa
-    tables(zd, n, 'decon').tops.forEach(([x0, x1, z0, z1], i) => {
-      const alongX = x1 - x0 >= z1 - z0, m = alongX ? (x0 + x1) / 2 : (z0 + z1) / 2;
-      [0, 1].forEach(k => alongX ? fills.add(`op${i * 2 + k}`, k ? m + 0.05 : x0 + 0.1, k ? x1 - 0.1 : m - 0.05, z0 + 0.1, z1 - 0.1, 0.9, 0.3, C.tan)
-        : fills.add(`op${i * 2 + k}`, x0 + 0.1, x1 - 0.1, k ? m + 0.05 : z0 + 0.1, k ? z1 - 0.1 : m - 0.05, 0.9, 0.3, C.tan));
-    });
+    const f = frame(rect(zd));
+    if (!feed) {
+      // cajas que se están abriendo: dos por mesa
+      tables(zd, Math.max(1, Math.min(3, Math.floor(f.len / 1.6))), 'decon').tops.forEach(([x0, x1, z0, z1], i) => {
+        const alongX = x1 - x0 >= z1 - z0, m = alongX ? (x0 + x1) / 2 : (z0 + z1) / 2;
+        [0, 1].forEach(k => alongX ? fills.add(`op${i * 2 + k}`, k ? m + 0.05 : x0 + 0.1, k ? x1 - 0.1 : m - 0.05, z0 + 0.1, z1 - 0.1, 0.9, 0.3, C.tan)
+          : fills.add(`op${i * 2 + k}`, x0 + 0.1, x1 - 0.1, k ? m + 0.05 : z0 + 0.1, k ? z1 - 0.1 : m - 0.05, 0.9, 0.3, C.tan));
+      });
+      grid(zd, 'decon');
+    }
     const [x, z] = f.pt(f.len / 2, f.dep / 2); anchor('z:decon', zd, 'zone', x, 2.0, z);
-    grid(zd, 'decon');
   }
   const zh = Z('hospital');
   if (zh) {
@@ -363,34 +456,70 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
     grid(zh, 'hospital');
   }
 
-  /* sorting de entrada: mesas (manual), mesas con luces (Pick to Light) o cinta con bocas (sorter) */
-  const zs = Z('sort');
+  /* sorting de entrada: mesas (manual), mesas con luces (Pick to Light) o sorter de banda angosta con bocas */
   if (zs) {
-    const ST = w.sorting.type, f = frame(rect(zs), ST === 'sorter' && inductionAtEnd(L));
-    pile('q:sort', ...f.at(0.1, 1.3, Math.max(0.1, f.dep / 2 - 0.6), Math.min(f.dep - 0.1, f.dep / 2 + 0.6)));
+    const f = sorterF ?? frame(rect(zs));
+    if (!feed) pile('q:sort', ...f.at(0.1, 1.3, Math.max(0.1, f.dep / 2 - 0.6), Math.min(f.dep - 0.1, f.dep / 2 + 0.6)));
     if (ST === 'sorter') {
-      const sr = w.sorting.sorter, bv = f.dep / 2, u0 = 1.6, u1 = f.len - 0.3;
-      fix.box(...f.at(u0, u1, bv - 0.55, bv + 0.55), 0.88, 1.0, C.beltFrame);
-      fix.box(...f.at(u0, u1, bv - 0.45, bv + 0.45), 1.0, 1.03, C.belt);
-      for (let u = u0 + 0.4, k = 0; u < u1 && k < 80; u += 1.25, k++) fix.box(...f.at(u, u + 0.1, bv - 0.45, bv + 0.45), 1.03, 1.035, C.yellow);
-      for (let u = u0 + 0.3; u < u1; u += 2.5) for (const dv of [-0.48, 0.42]) fix.box(...f.at(u, u + 0.06, bv + dv, bv + dv + 0.06), 0, 0.88, C.leg);
-      const per = Math.ceil(sr.chutes / 2), ind = Math.max(1, sr.inductionPoints), cu0 = u0 + Math.min(ind, 4) * 0.9 + 0.4, pitch = Math.max(0.3, (u1 - cu0) / Math.max(1, per)), cw = Math.min(0.8, pitch - 0.1);
+      const sr = w.sorting.sorter, bv = f.dep / 2, { u0: iu0, u1, cu0, pitch, cw } = chuteSpan(f.len, sr.chutes, sr.inductionPoints), u0 = feed ? 0 : iu0;
+      // línea principal: bastidor, banda de carros angostos con sus juntas, patas y el cabezal del final
+      fix.box(...f.at(u0, u1, bv - 0.55, bv + 0.55), 0.82, 1.0, C.steel);
+      fix.box(...f.at(u0, u1, bv - 0.45, bv + 0.45), 1.0, 1.04, C.carrier);
+      for (let u = u0 + 0.2, k = 0; u < u1 && k < 240; u += 0.3, k++) fix.box(...f.at(u, u + 0.03, bv - 0.45, bv + 0.45), 1.04, 1.043, C.gap);
+      for (let u = u0 + 0.3; u < u1; u += 2.5) for (const dv of [-0.5, 0.44]) fix.box(...f.at(u, u + 0.06, bv + dv, bv + dv + 0.06), 0, 0.82, C.leg);
+      fix.box(...f.at(u1, Math.min(f.len, u1 + 0.25), bv - 0.62, bv + 0.62), 0.55, 1.12, C.machine);
+      // túnel de lectura (6 caras, peso y volumen): con cinta de alimentación, entrando al sorter; si no, antes de la primera boca
+      const tunnel = (ua: number, ub: number) => {
+        for (const dv of [-0.75, 0.67]) fix.box(...f.at(ua, ub, bv + dv, bv + dv + 0.08), 0.82, 2.0, C.tunnel);
+        fix.box(...f.at(ua, ub, bv - 0.75, bv + 0.75), 1.92, 2.0, C.tunnel);
+        fix.box(...f.at(ua + Math.min(0.1, (ub - ua) / 4), ub - Math.min(0.1, (ub - ua) / 4), bv - 0.3, bv + 0.3), 2.0, 2.12, C.machine);
+      };
+      feed ? tunnel(0.4, 2.0) : tunnel(cu0 - 0.38, cu0 - 0.1);
+      /** Boca inclinada desde el borde de la cinta hacia afuera, con barandas. */
+      const LC = 1.1, DROP = 0.28, th = Math.atan2(DROP, LC), hyp = Math.hypot(LC, DROP);
+      const chute = (u: number, wd: number, north: boolean, color: number) => {
+        const s = north ? -1 : 1, vEdge = bv + s * 0.55, vEnd = bv + s * (0.55 + LC), vm = (vEdge + vEnd) / 2, ym = 1.0 - DROP / 2 - 0.02;
+        const rx = f.horiz ? s * th : 0, rz = f.horiz ? 0 : -s * th, along = (wd2: number): [number, number] => (f.horiz ? [wd2, hyp] : [hyp, wd2]);
+        const [cx, cz] = f.pt(u + wd / 2, vm), [sx, sz] = along(wd);
+        fix.slab(cx, ym, cz, sx, 0.03, sz, rx, 0, rz, color);
+        for (const du of [0.02, wd - 0.02]) { const [x2, z2] = f.pt(u + du, vm), [sx2, sz2] = along(0.03); fix.slab(x2, ym + 0.07, z2, sx2, 0.14, sz2, rx, 0, rz, C.steel); }
+        return { vEdge, vEnd };
+      };
+      /** Saca colgada de su soporte al pie de la boca; el bloque de adentro sube a medida que se llena y la tapa marca que se cerró. */
+      const bag = (u: number, wd: number, north: boolean, i: number, c: number): Vector3 => {
+        const s = north ? -1 : 1, a = bv + s * (0.55 + LC - 0.05), b = a + s * 0.8, bs = Math.min(0.85, wd - 0.05), um = u + wd / 2;
+        const [x0, x1, z0, z1] = f.at(um - bs / 2, um + bs / 2, Math.min(a, b), Math.max(a, b));
+        for (const [x, z] of [[x0, z0], [x1 - 0.04, z0], [x0, z1 - 0.04], [x1 - 0.04, z1 - 0.04]]) fix.box(x, x + 0.04, z, z + 0.04, 0, 0.95, C.bagRim);
+        fix.box(x0, x1, z0, z0 + 0.03, 0.92, 0.95, C.bagRim); fix.box(x0, x1, z1 - 0.03, z1, 0.92, 0.95, C.bagRim);
+        fix.box(x0, x0 + 0.03, z0, z1, 0.92, 0.95, C.bagRim); fix.box(x1 - 0.03, x1, z0, z1, 0.92, 0.95, C.bagRim);
+        fills.add('bag:' + i, x0 + 0.05, x1 - 0.05, z0 + 0.05, z1 - 0.05, 0.03, 0.86, c);
+        fills.add('tie:' + i, x0 + 0.1, x1 - 0.1, z0 + 0.1, z1 - 0.1, 0.89, 0.05, C.tan);
+        stats.bags++;
+        return new Vector3((x0 + x1) / 2, 0.7, (z0 + z1) / 2);
+      };
       assignChutes(w).forEach((keys, i) => {
-        // cada boca del color del grupo de su servicio (las compartidas, del primero); de punta a punta: de la cinta hacia afuera
-        const north = i % 2 === 0, u = cu0 + Math.floor(i / 2) * pitch, v0 = north ? bv - 0.55 - 0.9 : bv + 0.55, r4 = f.at(u, u + cw, v0, v0 + 0.9);
-        fix.box(...r4, 0.78, 0.82, keys.length ? GROUP_C[+keys[0].split('-')[0] % GROUP_C.length] : C.beltFrame); stats.chutes++;
-        const [bx, bz] = f.pt(u + cw / 2, bv), [ex, ez] = f.pt(u + cw / 2, north ? v0 + 0.1 : v0 + 0.8);
-        keys.forEach(k => (hub.chute.get(k) ?? hub.chute.set(k, []).get(k)!).push([new Vector3(bx, 1.04, bz), new Vector3(ex, 0.85, ez)]));
-        chutes.push({ r: r4, keys });
-        anchor('d:ch:' + i, zs, 'detail', ex, 1.0, ez);
+        // cada boca del color del grupo de su servicio (las compartidas, del primero), con su saca; de a pares, una de cada lado
+        const north = i % 2 === 0, u = cu0 + Math.floor(i / 2) * pitch, gi = keys.length ? +keys[0].split('-')[0] : -1;
+        const { vEdge, vEnd } = chute(u, cw, north, gi >= 0 ? GROUP_C[gi % GROUP_C.length] : C.steel); stats.chutes++;
+        const pBag = bag(u, cw, north, i, gs[gi]?.reverify ? C.rv : C.dir);
+        const [bx, bz] = f.pt(u + cw / 2, bv), [ex, ez] = f.pt(u + cw / 2, vEnd + (north ? 0.1 : -0.1));
+        keys.forEach(k => { (hub.chute.get(k) ?? hub.chute.set(k, []).get(k)!).push([new Vector3(bx, 1.05, bz), new Vector3(ex, 0.8, ez), pBag]); if (!hub.bk.has(k)) hub.bk.set(k, pBag); });
+        chutes.push({ r: f.at(u, u + cw, Math.min(vEdge, vEnd), Math.max(vEdge, vEnd)), keys });
+        anchor('d:ch:' + i, zs, 'detail', pBag.x, 1.3, pBag.z);
       });
-      for (let i = 0; i < Math.min(ind, 8); i++) {
+      // las 2 bocas de rechazo al final de la línea, con su carro (van al hospital)
+      for (const north of [true, false]) {
+        const u = u1 - REJECT_M + 0.15, rw = REJECT_M - 0.3, { vEnd } = chute(u, rw, north, C.reject), s = north ? -1 : 1, a = vEnd - s * 0.05, b = a + s * 0.7;
+        fix.box(...f.at(u + 0.15, u + rw - 0.15, Math.min(a, b), Math.max(a, b)), 0, 0.6, C.uld);
+      }
+      if (!feed) for (let i = 0; i < Math.min(Math.max(1, sr.inductionPoints), 8); i++) { // inducción a mano sobre la línea
         const u = u0 + 0.1 + Math.floor(i / 2) * 0.9, north = i % 2 === 0, v0 = north ? bv - 1.25 : bv + 0.55;
-        fix.box(...f.at(u, u + 0.6, v0, v0 + 0.7), 0.82, 0.88, C.belt);
+        fix.box(...f.at(u, u + 0.6, v0, v0 + 0.7), 0.82, 0.88, C.carrier);
         spots.sort.push(f.pt(u + 0.3, north ? v0 - 0.3 : v0 + 1.0));
       }
       const [ax, az] = f.pt(u0 + 0.3, bv), [bx, bz] = f.pt(u1 - 0.3, bv);
-      hub.belt = [new Vector3(ax, 1.04, az), new Vector3(bx, 1.04, bz)]; hub.sort.push(hub.belt[0]);
+      hub.belt = [new Vector3(ax, 1.05, az), new Vector3(bx, 1.05, bz)];
+      if (!feed) hub.sort.push(hub.belt[0]);
       const [x, z] = f.pt((u0 + u1) / 2, bv); anchor('z:sort', zs, 'zone', x, 2.2, z);
     } else {
       hub.sort.push(...tables(zs, w.capacity.stations.sort, 'sort', 1.5).tops.map(t2 => top(t2)));
@@ -408,7 +537,13 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
     const r = rect(z), m = g.services.length, cols = Math.max(1, Math.min(m, Math.floor((r.x1 - r.x0 - 0.2) / 1.45))), rows = Math.ceil(m / cols);
     const cw = (r.x1 - r.x0 - 0.2) / cols, ch = Math.min(1.7, (r.z1 - r.z0 - 0.4) / rows), s = Math.max(0.35, Math.min(1.15, cw - 0.3, ch - 0.3)), ht = s >= 0.8 ? 1.05 : 0.8;
     const fromBottom = z.y + z.h / 2 < sortCz; // la zona está arriba del pasillo: los canastos van abajo, del lado del pasillo
-    if (w.sorting.type === 'sorter') flat.box(r.x0 + 0.1, r.x1 - 0.1, fromBottom ? r.z1 - 0.2 : r.z0 + 0.08, fromBottom ? r.z1 - 0.08 : r.z0 + 0.2, 0, 0.01, GROUP_C[gi % GROUP_C.length]); // franja del color de sus bocas
+    // con muchos grupos, sus nombres aparecen de cerca (si no, se pisan)
+    const glabel = () => anchor('z:group:' + g.id, z, gs.length > 12 ? 'detail' : 'zone', (r.x0 + r.x1) / 2, 1.8, fromBottom ? r.z0 + 0.6 : r.z1 - 0.6);
+    if (ST === 'sorter') { // con sorter, lo de cada servicio va en las sacas de sus bocas: la zona lleva la franja del color de sus bocas
+      flat.box(r.x0 + 0.1, r.x1 - 0.1, fromBottom ? r.z1 - 0.2 : r.z0 + 0.08, fromBottom ? r.z1 - 0.08 : r.z0 + 0.2, 0, 0.01, GROUP_C[gi % GROUP_C.length]);
+      glabel();
+      return;
+    }
     g.services.forEach((_, j) => {
       const c = j % cols, rr = Math.floor(j / cols), x0 = r.x0 + 0.1 + c * cw + (cw - s) / 2;
       const z0 = fromBottom ? r.z1 - 0.2 - (rr + 1) * ch + (ch - s) / 2 : r.z0 + 0.2 + rr * ch + (ch - s) / 2, key = gi + '-' + j;
@@ -418,11 +553,11 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
       anchor('d:bk:' + key, z, 'detail', x0 + s / 2, ht + 0.2, z0 + s / 2);
       hub.bk.set(key, new Vector3(x0 + s / 2, ht * 0.6, z0 + s / 2));
     });
-    anchor('z:group:' + g.id, z, 'zone', (r.x0 + r.x1) / 2, 1.8, fromBottom ? r.z0 + 0.6 : r.z1 - 0.6);
+    glabel();
   });
 
-  /* reverificación (Scan 2) */
-  const zr = Z('reverify');
+  /* reverificación (Scan 2): solo si algún grupo reverifica */
+  const zr = gs.some(g => g.reverify) ? Z('reverify') : undefined;
   if (zr) {
     const f = frame(rect(zr));
     const { end, tops } = tables(zr, w.capacity.stations.reverify, 'reverify');
@@ -449,7 +584,11 @@ export function buildWorld(w: Warehouse, bg: PlanBackground | null): World {
       anchor('d:ln:' + gi, zl, 'detail', horiz ? r.x0 + 1.2 : (r.x0 + r.x1) / 2, 1.0, horiz ? (r.z0 + r.z1) / 2 : r.z0 + 1.2);
       hub.lane.set(gi, new Vector3((r.x0 + r.x1) / 2, 0.05, (r.z0 + r.z1) / 2));
     }
-    if (zo) { truck('tk:' + gi, zo); const p = zo, sd = side(p, L); hub.door.set(gi, new Vector3(sd === 'r' ? W + 1.5 : sd === 'l' ? -1.5 : p.x + p.w / 2, 0.5, sd === 'b' ? H + 1.5 : sd === 't' ? -1.5 : p.y + p.h / 2)); anchor('d:tk:' + gi, zo, 'detail', p.x + p.w / 2 + (side(p, L) === 'r' ? 2.5 : side(p, L) === 'l' ? -2.5 : 0), 2.4, p.y + p.h / 2 + (side(p, L) === 'b' ? 2.5 : side(p, L) === 't' ? -2.5 : 0)); }
+    if (zo) {
+      const first = truck('tk:' + gi, zo), p = zo, sd = side(p, L); // los grupos que comparten puerta comparten camión y etiqueta
+      hub.door.set(gi, new Vector3(sd === 'r' ? W + 1.5 : sd === 'l' ? -1.5 : p.x + p.w / 2, 0.5, sd === 'b' ? H + 1.5 : sd === 't' ? -1.5 : p.y + p.h / 2));
+      if (first) anchor('d:tk:' + gi, zo, 'detail', p.x + p.w / 2 + (sd === 'r' ? 2.5 : sd === 'l' ? -2.5 : 0), 2.4, p.y + p.h / 2 + (sd === 'b' ? 2.5 : sd === 't' ? -2.5 : 0));
+    }
   });
   if (laneZ.length) {
     const x0 = Math.min(...laneZ.map(z => z.x)), x1 = Math.max(...laneZ.map(z => z.x + z.w)), z0 = Math.min(...laneZ.map(z => z.y)), z1 = Math.max(...laneZ.map(z => z.y + z.h));
@@ -569,11 +708,11 @@ export function fxPath(W: World, w: Warehouse, kind: Parameters<Fx>[0], a: strin
   if (kind === 'sort') {
     const t2 = H.bk.get(a as string), gi = +String(a).split('-')[0];
     if (!t2) return null;
-    if (H.belt) { // por la cinta hasta una de las bocas de su servicio, por la boca y de ahí a su canasto
+    if (H.belt) { // (desde un puesto de volcado, por la cinta de alimentación) por la cinta hasta una de las bocas de su servicio y por la boca a su saca
       const ch = H.chute.get(a as string);
       if (!ch?.length) return null;
-      const [p, end] = ch[H.next++ % ch.length];
-      return { pts: [H.belt[0], p, end, t2], color: col(gi), size: PKG };
+      const [p, end, bag] = ch[H.next++ % ch.length], from = H.feed.length && H.sort.length ? [H.sort[H.next % H.sort.length], ...H.feed] : [];
+      return { pts: [...from, H.belt[0], p, end, bag], color: col(gi), size: PKG };
     }
     const k = H.next++ % Math.max(1, H.sort.length), sp = W.spots.sort[k];
     if (!sp) return null;
@@ -616,7 +755,13 @@ export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, 
   const ST = w.sorting.type;
   out.set('z:sort', { title: ST === 'sorter' ? t('plan.sorter', { b: w.sorting.sorter.chutes }) : ST === 'ptl' ? t('plan.ptl') : t('plan.scan1'), sub: t('plan.queue', { n: nf(q.sort) }), badge: badge('sort') });
   const svc = (k: string) => { const [gi, si] = k.split('-').map(Number); return gs[gi]?.services[si]?.name ?? ''; };
-  W.chutes.forEach((c, i) => out.set('d:ch:' + i, { title: t('plan.chuteN', { n: i + 1 }), sub: trunc(c.keys.map(svc).join(' · '), 18) }));
+  W.chutes.forEach((c, i) => {
+    // la saca de cada boca muestra lo juntado por su servicio (en las compartidas, el primero), y la tapa si se cerró
+    const k = c.keys[0], n = k ? Math.max(0, S.bk[k] ?? 0) : 0, cur = n ? n % cap || cap : 0;
+    F.set('bag:' + i, cur / cap); F.set('tie:' + i, k && S.closed[k] && n ? 1 : 0);
+    out.set('d:ch:' + i, { title: t('plan.chuteN', { n: i + 1 }), sub: trunc(c.keys.map(svc).join(' · '), 18) + (k ? ' · ' + nf(n) : '') });
+  });
+  (W.L.fixtures ?? []).forEach((f, i) => { if (f.kind === 'office') out.set('d:of:' + i, { title: t('plan.offices') }); });
   gs.forEach((g, gi) => {
     let sum = 0;
     g.services.forEach((sv, j) => {
@@ -628,16 +773,23 @@ export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, 
     out.set('z:group:' + g.id, { title: g.name, sub: t('plan.pkg', { n: nf(sum) }) });
   });
   out.set('z:reverify', { title: t('plan.scan2'), sub: t('plan.queue', { n: nf(q.reverify) }), badge: badge('reverify') });
-  const K2 = w.capacity.stageOutSlots;
+  const K2 = w.capacity.stageOutSlots, byTruck = new Map<Object3D, number[]>();
   let lanePk = 0;
   gs.forEach((g, gi) => {
     if (g.dest !== 'stageout') return;
     for (let i = 0; i < K2; i++) F.set(`ln:${gi}:${i}`, i < S.lane[gi] ? 1 : 0);
     lanePk += S.lanePk[gi];
     out.set('d:ln:' + gi, { title: trunc(g.name.replace(/ Branch$/, ''), 16), sub: t('plan.pkg', { n: nf(S.lanePk[gi]) }) + (S.lane[gi] > K2 ? ` · +${S.lane[gi] - K2}` : '') });
-    const here = S.tk[gi] === 1, left = S.tkLeft[gi], nx = nextArrival(w, gi, tNow), tk = W.trucks.get('tk:' + gi);
-    if (tk) tk.visible = here;
-    out.set('d:tk:' + gi, { title: trunc(g.name.replace(/ Branch$/, ''), 16), sub: here ? t('plan.truckHere', { n: nf(S.tkPk[gi]) }) : left != null && tNow - left < 120 ? t('plan.truckGone', { t: fmtHM(left) }) : nx != null ? t('plan.truckWait', { t: `${t('d' + (Math.floor(nx / DAY) % 7))} ${fmtHM(nx)}` }) : '' });
+    const tk = W.trucks.get('tk:' + gi);
+    if (tk) (byTruck.get(tk) ?? byTruck.set(tk, []).get(tk)!).push(gi);
+  });
+  // un camión por puerta: se ve si está el de alguno de sus grupos; la etiqueta (del primer grupo de la puerta) dice cuál está, o el que salió o viene
+  byTruck.forEach((gis, tk) => {
+    const here = gis.find(gi => S.tk[gi] === 1), gone = gis.find(gi => S.tkLeft[gi] != null && tNow - S.tkLeft[gi]! < 120);
+    const next = gis.map(gi => [gi, nextArrival(w, gi, tNow)] as const).filter(([, x]) => x != null).sort((a, b) => a[1]! - b[1]!)[0];
+    const gi = here ?? gone ?? next?.[0] ?? gis[0], name = trunc(gs[gi].name.replace(/ Branch$/, ''), 16);
+    tk.visible = here != null;
+    out.set('d:tk:' + gis[0], { title: name, sub: here != null ? t('plan.truckHere', { n: nf(S.tkPk[here]) }) : gone != null ? t('plan.truckGone', { t: fmtHM(S.tkLeft[gone]!) }) : next ? t('plan.truckWait', { t: `${t('d' + (Math.floor(next[1]! / DAY) % 7))} ${fmtHM(next[1]!)}` }) : '' });
   });
   out.set('z:stage', { title: t('plan.stageout'), sub: t('plan.pkg', { n: nf(lanePk) }), badge: badge('load') });
   const maxR = Math.max(1, ...r.routeTotals.map(x => x / 6));
@@ -684,8 +836,8 @@ export class View3D {
   private frames: number[] = [];
   private lastNow = 0;
 
-  constructor(private host: HTMLElement, private w: Warehouse, bg: PlanBackground | null, private onPick: (zone: string | null) => void) {
-    this.world = buildWorld(w, bg);
+  constructor(private host: HTMLElement, private w: Warehouse, private onPick: (zone: string | null) => void) {
+    this.world = buildWorld(w);
     this.R = new WebGLRenderer({ antialias: true });
     this.R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.R.shadowMap.enabled = true; this.R.shadowMap.type = PCFShadowMap;
@@ -770,6 +922,7 @@ export class View3D {
     if (!e) {
       const el = document.createElement('div'), tt = document.createElement('b'), b = document.createElement('span'), s = document.createElement('small');
       el.className = 'lb3' + (key.startsWith('d:') ? ' det' : ''); b.className = 'bd'; el.append(tt, b, s); this.lab.appendChild(el);
+      el.style.display = 'none'; // solo se ven las que tienen lugar en la escena (ver place): sin zona, no aparecen sueltas en una esquina
       this.els.set(key, (e = { el, t: tt, b, s, txt: '', w: 0, h: 0 }));
     }
     const txt = `${lb.title}|${lb.badge ?? ''}|${lb.sub ?? ''}`;

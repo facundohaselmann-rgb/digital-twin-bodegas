@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jamaicaWarehouse, sorterWarehouse } from '../src/model/defaults';
+import { jamaicaWarehouse, pachecoWarehouse, sorterWarehouse } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 import { freshState } from '../src/plan/plan';
@@ -8,7 +8,7 @@ import { buildWorld, chuteAt, fxPath, selectZone, updateWorld, zoneAt } from '..
 describe('plano 3D', () => {
   const w = jamaicaWarehouse(); normalize(w);
   const r = simulate(w, { log: false });
-  const W = buildWorld(w, null);
+  const W = buildWorld(w);
   it('un canasto por servicio, una estantería por ruta y un lugar por unidad de Stage out, desde el layout', () => {
     const services = w.groups.reduce((a, g) => a + g.services.length, 0), so = w.groups.filter(g => g.dest === 'stageout').length;
     expect(W.stats.cages).toBe(services);
@@ -47,20 +47,40 @@ describe('plano 3D', () => {
     selectZone(W, 'sort:'); expect(W.sel.visible).toBe(true);
     selectZone(W, null); expect(W.sel.visible).toBe(false);
   });
-  it('con sorter: cinta con todas sus bocas, y los canastos de cada servicio en los grupos', () => {
+  it('con sorter: cinta con todas sus bocas, cada una con su saca (los grupos no llevan canastos)', () => {
     const ws = sorterWarehouse(); normalize(ws);
-    const S = buildWorld(ws, null);
-    expect(S.stats.chutes).toBe(ws.sorting.sorter.chutes);
-    expect(S.stats.cages).toBe(ws.groups.reduce((a, g) => a + g.services.length, 0));
+    const S = buildWorld(ws);
+    expect([S.stats.chutes, S.stats.bags, S.stats.cages]).toEqual([ws.sorting.sorter.chutes, ws.sorting.sorter.chutes, 0]);
+    expect(S.stats.stations).toBe(0); // la desconsolidación está al lado: sin cinta de alimentación
+  });
+  it('Pacheco: cinta de alimentación con sus 10 puestos en la desconsolidación, sacas en las 50 bocas, sin Scan 2 y un camión por puerta', () => {
+    const wp = pachecoWarehouse(); normalize(wp);
+    const P = buildWorld(wp), d = wp.layout!.zones.find(z => z.kind === 'decon')!;
+    expect(P.stats.stations).toBe(10);
+    expect(P.hub.sort.every(p => p.x >= d.x && p.x <= d.x + d.w && p.z >= d.y && p.z <= d.y + d.h)).toBe(true);
+    expect([P.stats.chutes, P.stats.bags, P.stats.cages]).toEqual([50, 50, 0]);
+    const p = fxPath(P, wp, 'sort', '0-0')!; // sale de un puesto de volcado, sigue la cinta y su curva y entra al sorter
+    expect(P.hub.sort).toContain(p.pts[0]);
+    expect(p.pts).toContain(P.hub.belt![0]);
+    expect(p.pts.length).toBeGreaterThan(6);
+    expect(new Set(wp.groups.map((_, gi) => P.trucks.get('tk:' + gi))).size).toBe(4); // 33 despachos por 4 puertas
+    expect(P.anchors.some(a => a.key === 'z:reverify')).toBe(false); // nadie reverifica
+    expect(P.anchors.filter(a => a.key.startsWith('d:of:')).length).toBe(2); // las dos oficinas
+    expect(P.anchors.filter(a => a.key.startsWith('z:group:')).every(a => a.level === 'detail')).toBe(true); // 33 nombres: de cerca
+    const S = freshState(wp), gi = 0, other = wp.groups.findIndex((_, i) => i !== gi && P.trucks.get('tk:' + i) === P.trucks.get('tk:' + gi));
+    S.tk[other] = 1; // el camión de otro grupo de la misma puerta: se ve el camión y la etiqueta de la puerta dice cuál es
+    const lb = updateWorld(P, S, 600, wp, simulate(wp, { log: false }), null);
+    expect(P.trucks.get('tk:' + gi)!.visible).toBe(true);
+    expect(lb.get('d:tk:' + gi)!.title.startsWith(wp.groups[other].name.slice(0, 10))).toBe(true);
   });
   it('la inducción y la boca 1 van en la punta de la cinta más cercana a la desconsolidación', () => {
     const ws = sorterWarehouse(); normalize(ws);
     const s = ws.layout!.zones.find(z => z.kind === 'sort')!, d = ws.layout!.zones.find(z => z.kind === 'decon')!, mid = s.x + s.w / 2;
-    const a = buildWorld(ws, null);
+    const a = buildWorld(ws);
     expect(a.chutes[0].r[0]).toBeLessThan(mid); // modelos: desconsolidación a la izquierda, como siempre
     expect(a.hub.belt![0].x).toBeLessThan(mid);
     d.x = s.x + s.w + 1; // la desconsolidación pasa a la derecha del sorter
-    const b = buildWorld(ws, null);
+    const b = buildWorld(ws);
     expect(b.chutes.length).toBe(a.chutes.length);
     expect(b.chutes[0].r[0]).toBeGreaterThan(mid);
     expect(b.hub.belt![0].x).toBeGreaterThan(mid);
@@ -68,21 +88,22 @@ describe('plano 3D', () => {
   });
   it('bocas asignadas: cada paquete baja por una boca de su servicio; tocar una boca la elige y su etiqueta dice su número y servicio', () => {
     const ws = sorterWarehouse(); normalize(ws);
-    const S = buildWorld(ws, null), k = S.chutes.findIndex(c => c.keys[0] === '0-0');
+    const S = buildWorld(ws), k = S.chutes.findIndex(c => c.keys[0] === '0-0');
     expect(S.chutes.length).toBe(40);
     const own = S.chutes.flatMap((c, i) => (c.keys.includes('0-0') ? [i] : []));
     for (let n = 0; n < own.length * 2; n++) { // va pasando por todas sus bocas
       const p = fxPath(S, ws, 'sort', '0-0')!, end = p.pts[2], r = S.chutes[own[n % own.length]].r;
       expect(end.x >= r[0] && end.x <= r[1] && end.z >= r[2] && end.z <= r[3]).toBe(true);
-      expect(p.pts[3]).toBe(S.hub.bk.get('0-0'));
+      expect(p.pts[3].distanceTo(end)).toBeLessThan(1.2); // y cae en la saca de esa boca
     }
+    expect(S.hub.bk.get('0-0')).toBe(S.hub.chute.get('0-0')![0][2]); // lo juntado por el servicio sale de su primera saca
     const r = S.chutes[k].r;
     expect(chuteAt(S, (r[0] + r[1]) / 2, (r[2] + r[3]) / 2)).toBe('chute:' + (k + 1));
     expect(chuteAt(S, -5, -5)).toBeNull();
     selectZone(S, 'chute:' + (k + 1)); expect(S.sel.visible).toBe(true);
     const lb = updateWorld(S, freshState(ws), 0, ws, simulate(ws, { log: false }), null).get('d:ch:' + k)!;
     expect(lb.title).toContain(String(k + 1));
-    expect(ws.groups[0].services[0].name.startsWith(lb.sub!.replace('…', ''))).toBe(true);
+    expect(lb.sub!.startsWith(ws.groups[0].services[0].name.slice(0, 8))).toBe(true);
   });
   it('los paquetes que se mueven: de la mesa a su canasto, del carril al camión; 1 de cada N con el selector', () => {
     const gi = w.groups.findIndex(g => g.dest === 'stageout'), F = W.flights;

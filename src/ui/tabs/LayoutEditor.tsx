@@ -120,7 +120,7 @@ export function LayoutEditor({ plan, onProject, onClose, say }: { plan: PlanBack
         {plan && <button class="btn" onClick={() => { if (confirm(t('ed.removeAsk'))) onProject(p => { p.plan = null; }); }}>{t('ed.remove')}</button>}
         <label class="fld inl"><span>{t('ed.width')}</span><In type="number" min={5} step={0.5} value={Math.round(L.widthM * 10) / 10} disabled={!!plan} onChange={e => size('widthM', +e.currentTarget.value)} /></label>
         <label class="fld inl"><span>{t('ed.height')}</span><In type="number" min={5} step={0.5} value={Math.round(L.heightM * 10) / 10} disabled={!!plan} onChange={e => size('heightM', +e.currentTarget.value)} /></label>
-        <button class="btn" onClick={() => { if (confirm(t('ed.resetAsk'))) update(o => { ensureLayout(o); const a = autoLayout(o); if (plan) { a.widthM = plan.w * plan.scale; a.heightM = plan.h * plan.scale; } o.layout = a; }); }}>{t('ed.reset')}</button>
+        <button class="btn" onClick={() => { if (confirm(t('ed.resetAsk'))) update(o => { ensureLayout(o); const a = autoLayout(o); if (plan) { a.widthM = plan.w * plan.scale; a.heightM = plan.h * plan.scale; } o.layout = o.layout?.fixtures ? { ...a, fixtures: o.layout.fixtures } : a; }); }}>{t('ed.reset')}</button>
         <button class="btn pri" onClick={onClose}>{t('ed.done')}</button>
       </div>
       <div class="hint">{scaleMode ? t(scaleMode.length ? 'ed.scaleClick2' : 'ed.scaleClick1') : t('ed.help')}{!w.layout && <b> {t('ed.noLayout')}</b>}</div>

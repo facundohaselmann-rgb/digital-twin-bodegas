@@ -145,13 +145,13 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   /* el 3D se arma al elegirlo y se libera al volver al 2D o al cambiar la bodega */
   useEffect(() => {
     if (mode !== '3d' || !hostRef.current) { draw(); return; }
-    const v = new View3D(hostRef.current, w, plan, z => { setSide('right'); setZone(z); });
+    const v = new View3D(hostRef.current, w, z => { setSide('right'); setZone(z); });
     v3.current = v;
     (Object.keys(flags) as (keyof Flags)[]).forEach(k => v.set(k, flags[k]));
     v.setCamera(cam); v.select(zone); v.setEvery(every);
     draw();
     return () => { v.dispose(); v3.current = null; };
-  }, [mode, r, plan]);
+  }, [mode, r]);
   useEffect(() => { v3.current?.select(zone); }, [zone]);
   // otra bodega: vuelve al valor por defecto según su volumen (los cambios de la misma bodega respetan lo elegido)
   useEffect(() => { setFlags(f => ({ ...f, packages: !big })); v3.current?.set('packages', !big); }, [w.id]);
