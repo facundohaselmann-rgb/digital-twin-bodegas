@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { awbArrivals, boxMix, departures, departureSlots, groupData, groupMatcher, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type GroupRule, type Pack, type RealKpis } from '../src/calib/tracking';
 import { containerSize, parseActivity, scanTimes } from '../src/calib/activity';
-import { countryFrom, type CountryData, type CountryOperation } from '../src/model/defaults';
+import { countryFrom, pachecoFrom, type CountryData, type CountryOperation } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 import { kpis } from '../src/engine/kpis';
@@ -17,7 +17,8 @@ import { fmtHM, hm } from '../src/model/time';
 
 /** Archivo de calibración de un país (tools/paises/<país>.json). */
 interface CountryConfig {
-  pais: string; salida: string; calibracion: [string, string]; validacion: [string, string];
+  /** `modelo`: cómo se arma la bodega con los datos (por defecto, la de cualquier país; "pacheco": con su sorter y su layout). */
+  pais: string; modelo?: 'pacheco'; salida: string; calibracion: [string, string]; validacion: [string, string];
   llegadaAntesDelPrimerEscaneoMin: number; minPaquetesPorSalida: number; minPaquetesPorServicio: number; ventanaDeCargaMin: number;
   grupos: GroupRule[]; carteros?: { grupo: string; retiro: string; dias: boolean[] }; operacion: CountryOperation;
 }
@@ -75,7 +76,7 @@ writeFileSync(new URL('../' + P.salida, import.meta.url), JSON.stringify(data, n
 
 /* comparación: MAT con lo derivado, promedio de RUNS corridas; la validación usa las llegadas reales de su semana */
 function mat(d: CountryData): RealKpis & { util: number; otH: number } {
-  const w = countryFrom(d); normalize(w);
+  const w = (P.modelo === 'pacheco' ? pachecoFrom : countryFrom)(d); normalize(w);
   const acc = { pkgsPerWeek: 0, rc0ByDay: new Array(7).fill(0), timeMean: 0, timeP90: 0, cptPct: 0, sortAfter18Pct: 0, util: 0, otH: 0 };
   for (let k = 0; k < RUNS; k++) {
     const r = simulate(w, { seed: w.seed + k, log: false }), kp = kpis(r, w), hs = r.hourly.sorted.slice(0, 168);
