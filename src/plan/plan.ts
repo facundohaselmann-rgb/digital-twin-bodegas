@@ -2,7 +2,8 @@
    anima reproduciendo el log de eventos de la simulación. */
 import type { LogEv, Sample, SimResult } from '../engine/simulate';
 import { type Layout, type PlanBackground, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
-import { autoLayout, inductionAtEnd } from '../model/layout';
+import { autoLayout, feedLine, inductionAtEnd, stripBox, type Feed, type Strip } from '../model/layout';
+import { chuteSpan, REJECT_M } from '../model/chutes';
 import { DAY, fmtHM, hm } from '../model/time';
 import { nf, t } from '../i18n';
 
@@ -111,7 +112,39 @@ export function backgroundSvg(bg: PlanBackground | null | undefined): string {
 /** Ancho del distintivo de personal según su texto (figura + «3/4»). */
 const badgeW = (txt: string): number => 19 + txt.length * 5.4;
 
-export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground | null): Geo {
+/** Rectángulo sobre un tramo de la cinta de alimentación, con su nombre al pasar el mouse. */
+const strip = (s: Strip, cls: string, title: string): string => {
+  const [x0, x1, y0, y1] = stripBox(s);
+  return `<rect class="${cls}" x="${x0 * K}" y="${y0 * K}" width="${(x1 - x0) * K}" height="${(y1 - y0) * K}" rx="2"><title>${title}</title></rect>`;
+};
+
+/** Cinta de alimentación (con sus curvas), el singulador, el separador de pilas y los puestos de volcado. */
+function feedSvg(f: Feed): string {
+  const p = f.path, n = p.length, P = (x: number, y: number) => `${(x * K).toFixed(1)} ${(y * K).toFixed(1)}`;
+  let d = `M${P(...p[0])}`;
+  for (let i = 1; i < n - 1; i++) {
+    const r = f.rad[i], c = p[i], a = [c[0] - p[i - 1][0], c[1] - p[i - 1][1]], b = [p[i + 1][0] - c[0], p[i + 1][1] - c[1]];
+    const la = Math.hypot(a[0], a[1]) || 1, lb = Math.hypot(b[0], b[1]) || 1, sweep = a[0] * b[1] - a[1] * b[0] > 0 ? 1 : 0;
+    d += `L${P(c[0] - (a[0] / la) * r, c[1] - (a[1] / la) * r)}A${r * K} ${r * K} 0 0 ${sweep} ${P(c[0] + (b[0] / lb) * r, c[1] + (b[1] / lb) * r)}`;
+  }
+  d += `L${P(...p[n - 1])}`;
+  let h = `<g><title>${t('plan.feed')}</title><path class="p-feed" d="${d}"/><path class="p-feedr" d="${d}"/></g>`;
+  if (f.equip) {
+    const { singulator: sg, separator: sp } = f.equip;
+    h += strip(sg, 'p-mach', t('plan.singulator')) + strip(sp, 'p-sep', t('plan.separator')) + strip({ ...sp, u0: sp.u0 + 0.6, u1: sp.u1 - 0.6, v0: -0.6, v1: 0.6 }, 'p-mach', t('plan.separator'));
+    // los nombres, al costado de la cinta (del lado de v negativo)
+    for (const [s, txt] of [[sg, t('plan.singulator')], [sp, t('plan.separator')]] as const) {
+      const u = (s.u0 + s.u1) / 2, v = Math.min(s.v0, s.v1) - 0.4, cx = s.o[0] + s.d[0] * u, cy = s.o[1] + s.d[1] * u, x = cx - s.d[1] * v, y = cy + s.d[0] * v;
+      h += Math.abs(s.d[1]) > 0.5 ? `<text class="p-sm" x="${x * K}" y="${y * K + 3}" text-anchor="${x > cx ? 'start' : 'end'}">${txt}</text>`
+        : `<text class="p-sm" x="${x * K}" y="${y > cy ? y * K + 9 : y * K - 3}" text-anchor="middle">${txt}</text>`;
+    }
+  }
+  f.stations.forEach(s => { h += strip(s, 'p-st', t('plan.dump')); });
+  return h;
+}
+
+/** Plano 2D de la simulación (y del reporte). El plano de fondo de la bodega no se dibuja: se ve solo en el editor, para ubicar las zonas. */
+export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
   const L = viewLayout(w), gs = w.groups, so: number[] = [], br: number[] = [];
   gs.forEach((g, i) => (g.dest === 'branch' ? br : so).push(i));
   const G: Geo = { so, br, bk: {}, lane: {}, door: {}, route: [], staff: [], sortC: [0, 0], rvC: [0, 0], brC: [0, 0] };
@@ -128,17 +161,20 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
     return `<g id="wb${k}" class="w-badge zero" transform="translate(${right ? x - bw : x} ${y})"><title>${t('p.' + k)} · ${t('plan.legendBadge')}</title>`
       + `<rect width="${bw}" height="15" rx="7.5"/><circle class="ico" cx="8.2" cy="5" r="2.3"/><path class="ico" d="M4.5 12.6v-1a3.7 3.7 0 0 1 7.4 0v1z"/><text id="wt${k}" x="14.6" y="11">0/0</text></g>`;
   };
-  const area = (r: Box, title: string, sub = ''): string => `<rect class="p-area" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"/><text class="p-az" x="${r.x + 7}" y="${r.y + 14}">${title}</text>${sub ? `<text class="p-sm" x="${r.x + 7}" y="${r.y + 25}">${sub}</text>` : ''}`;
+  /** Zona con título; `under`: lo que va entre el fondo y los textos (la cinta que cruza la desconsolidación). */
+  const area = (r: Box, title: string, sub = '', under = ''): string => `<rect class="p-area" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"/>${under}<text class="p-az${under ? ' halo' : ''}" x="${r.x + 7}" y="${r.y + 14}">${title}</text>${sub ? `<text class="p-sm" x="${r.x + 7}" y="${r.y + 25}">${sub}</text>` : ''}`;
+  const fl = w.sorting.type === 'sorter' ? feedLine(L, w.sorting.sorter.inductionPoints) : null;
 
-  let h = `<defs><pattern id="pgrid" width="${K}" height="${K}" patternUnits="userSpaceOnUse"><path d="M${K} 0H0V${K}" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern></defs>`;
-  h += backgroundSvg(bg);
-  h += `<rect class="p-floor${bg ? ' bg' : ''}" x="0" y="0" width="${W}" height="${H}"/><rect class="p-wall" x="0" y="0" width="${W}" height="${H}" rx="4"/>`;
+  let h = `<defs><pattern id="pgrid" width="${K}" height="${K}" patternUnits="userSpaceOnUse"><path d="M${K} 0H0V${K}" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern>`
+    + `<pattern id="pplat" width="${K}" height="${K}" patternUnits="userSpaceOnUse"><path d="M10 7v6M7 10h6" stroke="var(--muted)" stroke-width="1" opacity=".5"/></pattern></defs>`;
+  h += `<rect class="p-floor" x="0" y="0" width="${W}" height="${H}"/><rect class="p-wall" x="0" y="0" width="${W}" height="${H}" rx="4"/>`;
   /* lo fijo del edificio: oficinas y columnas */
   (L.fixtures ?? []).forEach(f => {
     const x = f.x * K, y = f.y * K, fw = f.w * K, fh = f.h * K;
     h += f.kind === 'column' ? `<rect x="${x}" y="${y}" width="${fw}" height="${fh}" fill="var(--text-2)"/>`
       : `<rect x="${x}" y="${y}" width="${fw}" height="${fh}" rx="3" fill="var(--surface-2)" stroke="var(--line-2)"/><text class="p-sm" x="${x + 6}" y="${y + 14}">${t('plan.offices')}</text>`;
   });
+  if (fl?.equip) { const [x0, , y0] = stripBox(fl.equip.platform); h += strip(fl.equip.platform, 'p-plat', t('plan.platform')) + `<text class="p-sm halo" x="${x0 * K + 5}" y="${y0 * K + 12}">${t('plan.platform')}</text>`; }
 
   /* entrada, desconsolidación y hospital */
   const zi = Z('inbound');
@@ -151,7 +187,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
     h += badge('unload', r.x + r.w - 5, r.y + 5, true);
   }
   const zd = Z('decon');
-  if (zd) { const r = R(zd); h += area(r, `<tspan style="font-size:7.6px;letter-spacing:0">${t('plan.decon')}</tspan>`) + `<text class="p-val" id="opn" x="${r.x + 7}" y="${r.y + 36}"></text>` + badge('decon', r.x + r.w - 5, r.y + r.h - 20, true); }
+  if (zd) { const r = R(zd); h += area(r, `<tspan style="font-size:7.6px;letter-spacing:0">${t('plan.decon')}</tspan>`, '', fl ? feedSvg(fl) : '') + (fl ? `<text class="p-val" id="opn" x="${r.x - 6}" y="${r.y + 14}" text-anchor="end"></text>` : `<text class="p-val" id="opn" x="${r.x + 7}" y="${r.y + 36}"></text>`) + badge('decon', r.x + r.w - 5, r.y + r.h - 20, true); }
   const zh = Z('hospital');
   if (zh) { const r = R(zh); h += area(r, t('plan.hospital')) + `<text class="p-val" id="hos" x="${r.x + 7}" y="${r.y + 36}"></text><text class="p-sm" id="hosd" x="${r.x + 7}" y="${r.y + 50}"></text>` + badge('hospital', r.x + r.w - 5, r.y + 5, true); }
 
@@ -161,18 +197,26 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
     const r = R(zs), ST = w.sorting.type, n = ST === 'sorter' ? w.sorting.sorter.inductionPoints : w.capacity.stations.sort;
     const flip = ST === 'sorter' && inductionAtEnd(L); // inducción en la punta derecha
     G.sortC = [r.x + r.w / 2, r.y + r.h / 2];
+    // con cinta de alimentación la línea va al medio (donde llega la cinta) y los puestos de inducción quedan en la desconsolidación
+    const by = fl ? r.y + r.h / 2 - 7 : r.y + r.h - 18, ly = fl ? r.y + 14 : r.y + 33, lx = flip ? r.x + (REJECT_M + 0.3) * K + 6 : r.x + 8;
     if (ST === 'sorter') {
-      const by = r.y + r.h - 18;
       let rolls = '';
       for (let x = r.x + 8; x < r.x + r.w - 4; x += 12) rolls += `<line class="p-roll" x1="${x}" y1="${by + 1}" x2="${x}" y2="${by + 13}"/>`;
       h += `<rect class="p-belt" x="${r.x}" y="${by}" width="${r.w}" height="14" rx="3"/>${rolls}`;
       G.sortC = [flip ? r.x + r.w - 10 : r.x + 10, by + 7];
+      // túnel de lectura y las 2 bocas de rechazo al final, en el mismo lugar que en el 3D (metros desde la punta de la inducción)
+      const sp = chuteSpan(zs.w >= zs.h ? zs.w : zs.h, w.sorting.sorter.chutes, n), ux = (u: number) => (flip ? r.x + r.w - u * K : r.x + u * K);
+      const span = (u0: number, u1: number) => [Math.min(ux(u0), ux(u1)), Math.abs(ux(u1) - ux(u0))];
+      const [tx, tw] = fl ? span(0.4, 2.0) : span(sp.cu0 - 0.38, sp.cu0 - 0.1);
+      h += `<rect class="p-mach" x="${tx}" y="${by - 4}" width="${tw}" height="22" rx="2"><title>${t('plan.tunnel')}</title></rect>`;
+      const ru = sp.u1 - REJECT_M + 0.15, below = r.y + r.h - by - 14 >= 12, rw = (REJECT_M - 0.3) * K, [rx] = span(ru, ru + REJECT_M - 0.3);
+      for (const k of [0, 1]) { const x = below ? rx : rx + (k ? rw / 2 + 1 : 0), y = below && k ? by + 15 : by - 13; h += `<rect class="p-rej" x="${x}" y="${y}" width="${below ? rw : rw / 2 - 1}" height="12" rx="2"><title>${t('plan.reject')}</title></rect>`; }
     } else h += `<rect class="p-area" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"/>`;
     const gap = Math.max(4, Math.min(22, (r.w - 20) / Math.max(1, n))), sw = Math.min(16, gap - 3);
-    for (let i = 0; i < n; i++) h += `<rect class="p-st" x="${flip ? r.x + r.w - 8 - i * gap - sw : r.x + 8 + i * gap}" y="${r.y + 5}" width="${sw}" height="15" rx="2"/>`;
+    if (!fl) for (let i = 0; i < n; i++) h += `<rect class="p-st" x="${flip ? r.x + r.w - 8 - i * gap - sw : r.x + 8 + i * gap}" y="${r.y + 5}" width="${sw}" height="15" rx="2"/>`;
     const label = ST === 'sorter' ? t('plan.sorter', { b: w.sorting.sorter.chutes }) : ST === 'ptl' ? t('plan.ptl') : t('plan.scan1');
-    h += `<text class="p-az" x="${r.x + 8}" y="${r.y + 33}">${label}</text><text class="p-sm" id="sq" x="${r.x + 16 + label.length * 6.4}" y="${r.y + 33}"></text>`;
-    if (r.h > 44) h += badge('sort', r.x + 7, r.y + 39);
+    h += `<text class="p-az" x="${lx}" y="${ly}">${label}</text><text class="p-sm" id="sq" x="${lx + 8 + label.length * 6.4}" y="${ly}"></text>`;
+    if (r.h > 44) h += badge('sort', lx - 1, r.y + 39);
   }
 
   /* zonas de canastos de cada grupo */

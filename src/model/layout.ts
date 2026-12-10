@@ -86,6 +86,58 @@ export function zoneGap(a: Zone | null | undefined, b: Zone | null | undefined):
   return dx + dy;
 }
 
+export type P2 = [number, number];
+/** Rectángulo sobre un tramo recto de la cinta: de `u0` a `u1` metros desde `o` en la dirección `d`, y de `v0` a `v1` a lo ancho. */
+export interface Strip { o: P2; d: P2; u0: number; u1: number; v0: number; v1: number }
+/** Cinta de alimentación del sorter, en metros. La dibujan el 2D y el 3D. */
+export interface Feed {
+  /** Vértices, en ángulo recto: de la punta lejana de la desconsolidación a la punta de la inducción. */
+  path: P2[];
+  /** Radio de la curva en cada vértice (0 en las puntas). */
+  rad: number[];
+  /** Plataforma con el singulador y el separador de pilas, en el tramo que llega a la última curva (si mide 14 m o más). */
+  equip: { platform: Strip; singulator: Strip; separator: Strip } | null;
+  /** Tarimas de los puestos de volcado (uno por punto de inducción, hasta 10), a los dos lados de la cinta: el signo de v es el lado. */
+  stations: Strip[];
+}
+
+/** Caja (x0, x1, y0, y1) de un rectángulo sobre un tramo. */
+export function stripBox(s: Strip): [number, number, number, number] {
+  const px = -s.d[1], py = s.d[0], xs: number[] = [], ys: number[] = [];
+  for (const u of [s.u0, s.u1]) for (const v of [s.v0, s.v1]) { xs.push(s.o[0] + s.d[0] * u + px * v); ys.push(s.o[1] + s.d[1] * u + py * v); }
+  return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+}
+
+/** Con sorter y la desconsolidación lejos (3 m o más, como en Pacheco), la carga llega por una cinta de alimentación: sale de la
+    desconsolidación (ahí están los puestos de volcado) y llega con curvas a la punta de la inducción. Sin esa distancia, null. */
+export function feedLine(L: Layout, inductionPoints: number): Feed | null {
+  const s = L.zones.find(z => z.kind === 'sort'), d = L.zones.find(z => z.kind === 'decon');
+  if (!s || !d || zoneGap(d, s) < 3) return null;
+  const dist = (a: P2, b: P2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const dir = (a: P2, b: P2): P2 => { const l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  const sh = s.w >= s.h, end = inductionAtEnd(L), E: P2 = sh ? [end ? s.x + s.w : s.x, s.y + s.h / 2] : [s.x + s.w / 2, end ? s.y + s.h : s.y];
+  const dh = d.w >= d.h, cx = d.x + d.w / 2, cy = d.y + d.h / 2;
+  let A: P2 = dh ? [d.x, cy] : [cx, d.y], B: P2 = dh ? [d.x + d.w, cy] : [cx, d.y + d.h];
+  if (dist(A, E) > dist(B, E)) [A, B] = [B, A]; // A: la punta de la desconsolidación del lado del sorter
+  const path: P2[] = [];
+  for (const p of [B, A, (sh ? [A[0], E[1]] : [E[0], A[1]]) as P2, E]) { // sin puntos repetidos ni en línea
+    if (path.length && dist(p, path[path.length - 1]) < 0.05) continue;
+    if (path.length >= 2) { const a = path[path.length - 2], b = path[path.length - 1]; if ((Math.abs(a[0] - b[0]) < 0.01 && Math.abs(b[0] - p[0]) < 0.01) || (Math.abs(a[1] - b[1]) < 0.01 && Math.abs(b[1] - p[1]) < 0.01)) path.pop(); }
+    path.push(p);
+  }
+  if (path.length < 2) return null;
+  const n = path.length, rad = path.map((_, i) => (i === 0 || i === n - 1 ? 0 : Math.min(1, dist(path[i - 1], path[i]) / 2, dist(path[i], path[i + 1]) / 2)));
+  const k = n >= 3 ? n - 2 : n - 1, o = path[k], back = dir(path[k], path[k - 1]), lk = dist(path[k - 1], path[k]), r0 = rad[k];
+  const on = (u0: number, u1: number, v0: number, v1: number): Strip => ({ o, d: back, u0, u1, v0, v1 });
+  const equip = lk >= 14 ? { platform: on(-2.8, Math.min(20, lk * 0.62), -2.8, 2.8), singulator: on(r0 + 2, r0 + 5.5, -0.8, 0.8), separator: on(r0 + 7.5, r0 + 10, -0.95, 0.95) } : null;
+  const d0 = dir(path[0], path[1]), lenD = Math.max(1.2, dh ? d.w : d.h), nSt = Math.max(1, Math.min(10, inductionPoints)), gap = (lenD - 1) / Math.ceil(nSt / 2);
+  const stations = Array.from({ length: nSt }, (_, i): Strip => {
+    const a = 0.6 + (Math.floor(i / 2) + 0.5) * gap, sd = i % 2 ? 1 : -1;
+    return { o: path[0], d: d0, u0: a - 0.35, u1: a + 0.35, v0: sd * 0.62, v1: sd * 1.32 };
+  });
+  return { path, rad, equip, stations };
+}
+
 export interface Distances {
   unloadDecon: number; looseSort: number; deconSort: number; hospital: number; routeExit: number;
   /** Por grupo: sorting → zona de canastos. */

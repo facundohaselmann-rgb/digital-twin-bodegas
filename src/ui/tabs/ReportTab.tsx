@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { getLang, nf, pct, t } from '../../i18n';
-import { COST_CATEGORIES, PROCESSES, type PlanBackground, type Warehouse } from '../../model/types';
+import { COST_CATEGORIES, PROCESSES, type Warehouse } from '../../model/types';
 import type { SimResult } from '../../engine/simulate';
 import { computeCost, type Kpis } from '../../engine/kpis';
 import { GOAL } from '../../engine/optimize';
@@ -19,13 +19,13 @@ const Mark = ({ light }: { light?: boolean }) => (
   <svg class="mark" aria-hidden="true" viewBox="0 0 120 120"><rect x="34" y="6" width="80" height="80" rx="10" fill="none" stroke="#76bd1d" stroke-width="12" /><rect x="6" y="34" width="80" height="80" rx="10" fill={light ? '#ffffff' : '#272726'} /></svg>
 );
 
-function PlanSnap({ w, plan }: { w: Warehouse; plan: PlanBackground | null }) {
+function PlanSnap({ w }: { w: Warehouse }) {
   const ref = useRef<SVGSVGElement>(null);
-  useEffect(() => { if (ref.current) buildPlan(ref.current, w, plan); }, [w, plan]);
+  useEffect(() => { if (ref.current) buildPlan(ref.current, w); }, [w]);
   return <svg ref={ref} class="rplan" xmlns="http://www.w3.org/2000/svg" />;
 }
 
-export function ReportTab({ w, r, k, rep, cmp, text, setText, plan, scenario }: { w: Warehouse; r: SimResult; k: Kpis; rep: KpiSummaries | null; cmp: Comparison | null; text: string | null; setText: (v: string | null) => void; plan: PlanBackground | null; scenario: string }) {
+export function ReportTab({ w, r, k, rep, cmp, text, setText, scenario }: { w: Warehouse; r: SimResult; k: Kpis; rep: KpiSummaries | null; cmp: Comparison | null; text: string | null; setText: (v: string | null) => void; scenario: string }) {
   const [on, setOn] = useState<Record<Sec, boolean>>(() => { try { return { ...Object.fromEntries(SECS.map(s => [s, true])), ...JSON.parse(localStorage.getItem('dtw-report') || '{}') }; } catch { return Object.fromEntries(SECS.map(s => [s, true])) as Record<Sec, boolean>; } });
   const auto = conclusion(k, r, cmp);
   useEffect(() => { document.body.classList.add('rep-mode'); return () => document.body.classList.remove('rep-mode'); }, []);
@@ -95,7 +95,7 @@ export function ReportTab({ w, r, k, rep, cmp, text, setText, plan, scenario }: 
       <table class="rtbl"><thead><tr><th>{t('res.group')}</th><th>{t('cfg.dest')}</th><th class="n">{t('res.pkgs')}</th><th class="n">{t('k.cptPct')}</th><th class="n">{t('zp.late')}</th><th class="n">P90</th></tr></thead>
         <tbody>{r.groups.map(g => <tr class={g.cpt.n && g.cpt.pct < GOAL.cptMin ? 'bad' : ''}><td>{g.name}</td><td>{g.dest === 'branch' ? 'Branch' : 'Stage out'}</td><td class="n">{nf(g.pkgs)}</td><td class="n">{pct(g.cpt.pct)}</td><td class="n">{nf(g.cpt.late + g.cpt.noCpt)}</td><td class="n">{nf(g.time.p90 / 60, 1)} h</td></tr>)}</tbody></table>
     </>),
-    plan: () => page('plan', t('rep.plan'), <><PlanSnap w={w} plan={plan} /><p class="rnote">{t('rep.planNote', { km: nf(r.travel.km, 1), h: nf(r.travel.hours, 1) })}</p></>),
+    plan: () => page('plan', t('rep.plan'), <><PlanSnap w={w} /><p class="rnote">{t('rep.planNote', { km: nf(r.travel.km, 1), h: nf(r.travel.hours, 1) })}</p></>),
     returns: () => page('returns', t('rep.returns'), <div class="rtiles">
       {tile(t('res.rIn'), nf(r.returns.dv1 + r.returns.branch), t('res.rInSub', { dv1: nf(r.returns.dv1), br: nf(r.returns.branch) }))}
       {tile(t('res.rShelf'), nf(r.returns.shelfAvg), t('res.rShelfSub', { max: nf(r.returns.shelfMax) }))}

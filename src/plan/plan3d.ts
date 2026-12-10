@@ -10,7 +10,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Sample, SimResult } from '../engine/simulate';
 import { PROCESSES, type Layout, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
 import { assignChutes, chuteSpan, REJECT_M } from '../model/chutes';
-import { inductionAtEnd, zoneGap } from '../model/layout';
+import { feedLine, inductionAtEnd, stripBox, type P2 } from '../model/layout';
 import { DAY, fmtHM, hm } from '../model/time';
 import { nf, t } from '../i18n';
 import { side, viewLayout, type Fx, type PlayState } from './plan';
@@ -367,38 +367,24 @@ export function buildWorld(w: Warehouse): World {
      volcado (los puntos de inducción) a los dos lados, y llega con curvas a la punta de la inducción del sorter; antes de la última
      curva, la plataforma con el separador de pilas y el singulador */
   const zs = Z('sort'), ST = w.sorting.type, sorterF = zs && ST === 'sorter' ? frame(rect(zs), inductionAtEnd(L)) : null;
-  type P2 = [number, number];
   const dir = (a: P2, b: P2): P2 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   const dist = (a: P2, b: P2) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const feed = ((): P2[] | null => {
-    if (!zs || !zd || !sorterF || zoneGap(zd, zs) < 3) return null;
-    const E = sorterF.pt(0, sorterF.dep / 2), rd = rect(zd), dh = rd.x1 - rd.x0 >= rd.z1 - rd.z0, cx = (rd.x0 + rd.x1) / 2, cz = (rd.z0 + rd.z1) / 2;
-    let A: P2 = dh ? [rd.x0, cz] : [cx, rd.z0], B: P2 = dh ? [rd.x1, cz] : [cx, rd.z1];
-    if (dist(A, E) > dist(B, E)) [A, B] = [B, A]; // A: la punta de la desconsolidación del lado del sorter
-    const out: P2[] = [];
-    for (const p of [B, A, (zs.w >= zs.h ? [A[0], E[1]] : [E[0], A[1]]) as P2, E]) { // en ángulo recto, sin puntos repetidos ni en línea
-      if (out.length && dist(p, out[out.length - 1]) < 0.05) continue;
-      if (out.length >= 2) { const a = out[out.length - 2], b = out[out.length - 1]; if ((Math.abs(a[0] - b[0]) < 0.01 && Math.abs(b[0] - p[0]) < 0.01) || (Math.abs(a[1] - b[1]) < 0.01 && Math.abs(b[1] - p[1]) < 0.01)) out.pop(); }
-      out.push(p);
-    }
-    return out.length >= 2 ? out : null;
-  })();
-  if (feed) {
-    const n = feed.length, rad = (i: number) => (i <= 0 || i >= n - 1 ? 0 : Math.min(1, dist(feed[i - 1], feed[i]) / 2, dist(feed[i], feed[i + 1]) / 2));
+  const fl = sorterF ? feedLine(L, w.sorting.sorter.inductionPoints) : null, feed = fl?.path ?? null;
+  if (fl && feed) {
+    const n = feed.length, { rad } = fl;
     /** Rectángulo a lo largo de un tramo recto: de `d0` a `d1` metros desde `o` en la dirección `d`, y de `l0` a `l1` a lo ancho. */
     const legRect = (o: P2, d: P2, d0: number, d1: number, l0: number, l1: number): [number, number, number, number] => {
-      const ax = o[0] + d[0] * d0, az = o[1] + d[1] * d0, bx = o[0] + d[0] * d1, bz = o[1] + d[1] * d1, px = -d[1], pz = d[0];
-      const xs = [ax + px * l0, ax + px * l1, bx + px * l0, bx + px * l1], zz = [az + pz * l0, az + pz * l1, bz + pz * l0, bz + pz * l1];
-      return [Math.max(0.05, Math.min(...xs)), Math.min(W - 0.05, Math.max(...xs)), Math.max(0.05, Math.min(...zz)), Math.min(H - 0.05, Math.max(...zz))];
+      const [x0, x1, z0, z1] = stripBox({ o, d, u0: d0, u1: d1, v0: l0, v1: l1 });
+      return [Math.max(0.05, x0), Math.min(W - 0.05, x1), Math.max(0.05, z0), Math.min(H - 0.05, z1)];
     };
     const leg = (o: P2, d: P2, d0: number, d1: number, l0: number, l1: number, y0: number, y1: number, c: number, into = fix) => into.box(...legRect(o, d, d0, d1, l0, l1), y0, y1, c);
     for (let i = 0; i + 1 < n; i++) { // tramos rectos: bastidor, banda y patas
-      const a = feed[i], d = dir(a, feed[i + 1]), d0 = rad(i), d1 = dist(a, feed[i + 1]) - rad(i + 1);
+      const a = feed[i], d = dir(a, feed[i + 1]), d0 = rad[i], d1 = dist(a, feed[i + 1]) - rad[i + 1];
       leg(a, d, d0, d1, -0.5, 0.5, 0.72, 0.9, C.steel); leg(a, d, d0, d1, -0.4, 0.4, 0.9, 0.93, C.carrier);
       for (let t2 = d0 + 0.3; t2 < d1; t2 += 2) for (const l of [-0.47, 0.41]) leg(a, d, t2, t2 + 0.06, l, l + 0.06, 0, 0.72, C.leg);
     }
     for (let i = 1; i < n - 1; i++) { // curvas de 90°, en 6 tramos girados
-      const r2 = rad(i), dA = dir(feed[i - 1], feed[i]), dB = dir(feed[i], feed[i + 1]), c = feed[i];
+      const r2 = rad[i], dA = dir(feed[i - 1], feed[i]), dB = dir(feed[i], feed[i + 1]), c = feed[i];
       const S: P2 = [c[0] - dA[0] * r2, c[1] - dA[1] * r2], O: P2 = [S[0] + dB[0] * r2, S[1] + dB[1] * r2], v1: P2 = [S[0] - O[0], S[1] - O[1]], v2: P2 = [dA[0] * r2, dA[1] * r2];
       const q = (k: number): P2 => { const a = (k / 6) * Math.PI / 2; return [O[0] + v1[0] * Math.cos(a) + v2[0] * Math.sin(a), O[1] + v1[1] * Math.cos(a) + v2[1] * Math.sin(a)]; };
       for (let k = 0; k < 6; k++) {
@@ -410,26 +396,25 @@ export function buildWorld(w: Warehouse): World {
     }
     hub.feed.push(new Vector3(feed[n - 1][0], 1.0, feed[n - 1][1]));
     // plataforma, singulador y separador de pilas, en el tramo que llega a la última curva (si hay lugar)
-    const k = n >= 3 ? n - 2 : n - 1, o = feed[k], back = dir(feed[k], feed[k - 1]), lk = dist(feed[k - 1], feed[k]), r0 = rad(k);
-    if (lk >= 14) {
-      leg(o, back, -2.8, Math.min(20, lk * 0.62), -2.8, 2.8, 0, 0.012, C.grating, flat);
-      leg(o, back, r0 + 2, r0 + 5.5, -0.8, 0.8, 0.68, 0.95, C.machine);
-      for (const l of [-0.5, -0.03, 0.44]) leg(o, back, r0 + 2.1, r0 + 5.4, l, l + 0.06, 0.95, 0.956, C.gap);
-      const s0 = r0 + 7.5, s1 = r0 + 10;
+    if (fl.equip) {
+      const { platform: P, singulator: Sg, separator: Sp } = fl.equip, o = P.o, back = P.d;
+      leg(o, back, P.u0, P.u1, P.v0, P.v1, 0, 0.012, C.grating, flat);
+      leg(o, back, Sg.u0, Sg.u1, Sg.v0, Sg.v1, 0.68, 0.95, C.machine);
+      for (const l of [-0.5, -0.03, 0.44]) leg(o, back, Sg.u0 + 0.1, Sg.u1 - 0.1, l, l + 0.06, 0.95, 0.956, C.gap);
+      const s0 = Sp.u0, s1 = Sp.u1;
       for (const d2 of [s0, s1 - 0.1]) for (const l of [-0.95, 0.85]) leg(o, back, d2, d2 + 0.1, l, l + 0.1, 0, 2.3, C.steel);
       for (const l of [-0.95, 0.85]) leg(o, back, s0, s1, l, l + 0.1, 2.2, 2.3, C.steel);
       leg(o, back, s0 + 0.6, s1 - 0.6, -0.6, 0.6, 2.3, 2.7, C.machine);
     }
     // puestos de volcado a los dos lados de la cinta, dentro de la desconsolidación: ahí se para quien induce (y al lado, quien abre)
-    const zd2 = zd!, d0 = dir(feed[0], feed[1]), lenD = Math.max(1.2, zd2.w >= zd2.h ? zd2.w : zd2.h), nSt = Math.max(1, Math.min(10, w.sorting.sorter.inductionPoints));
-    const pairs = Math.ceil(nSt / 2), gap2 = (lenD - 1) / pairs, px = -d0[1], pz = d0[0];
-    for (let i = 0; i < nSt; i++) {
-      const a = 0.6 + (Math.floor(i / 2) + 0.5) * gap2, sd = i % 2 ? 1 : -1, cx = feed[0][0] + d0[0] * a, cz = feed[0][1] + d0[1] * a;
-      leg(feed[0], d0, a - 0.35, a + 0.35, sd * 0.62, sd * 1.32, 0, 0.12, C.machine); // tarima del puesto
+    const d0 = dir(feed[0], feed[1]), px = -d0[1], pz = d0[0];
+    fl.stations.forEach((st, i) => {
+      const a = (st.u0 + st.u1) / 2, sd = Math.sign(st.v0), cx = feed[0][0] + d0[0] * a, cz = feed[0][1] + d0[1] * a;
+      leg(feed[0], d0, st.u0, st.u1, st.v0, st.v1, 0, 0.12, C.machine); // tarima del puesto
       fills.add(`op${i}`, ...legRect(feed[0], d0, a - 0.2, a + 0.2, sd * 0.05, sd * 0.4), 0.94, 0.32, C.tan); // la caja que se vuelca
       spots.sort.push([cx + px * sd * 1.0, cz + pz * sd * 1.0]); spots.decon.push([cx + px * sd * 1.75 + d0[0] * 0.3, cz + pz * sd * 1.75 + d0[1] * 0.3]);
       hub.sort.push(new Vector3(cx, 0.95, cz)); stats.stations++;
-    }
+    });
     // lo que espera para inducir: en la cola de la cinta
     leg(feed[0], d0, -1.5, -0.3, -0.6, 0.6, 0, 0.12, C.tan);
     fills.add('q:sort', ...legRect(feed[0], d0, -1.46, -0.34, -0.56, 0.56), 0.12, 1.4, C.tan);

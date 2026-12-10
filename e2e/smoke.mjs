@@ -217,7 +217,9 @@ console.log('PDF cargado:', await pg.evaluate(() => document.querySelector('.toa
 if (!ink) errs.push('el PDF se rasterizó en blanco');
 await shot('editor.png');
 await pg.click('.editor .ctl .btn.pri:last-of-type');
-await pg.waitForSelector('#plan image.p-bgimg', { state: 'attached', timeout: 10000 });
+await pg.waitForSelector('#plan .p-floor', { state: 'attached', timeout: 10000 });
+// el plano de fondo va solo en el editor: el plano de la simulación muestra solo lo dibujado
+if (await pg.locator('#plan image.p-bgimg').count()) errs.push('el plano de fondo se ve en el plano de la simulación');
 await shot('plan_bg.png');
 const worker = await pg.evaluate(() => typeof Worker);
 console.log('Worker:', worker);

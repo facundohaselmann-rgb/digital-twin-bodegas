@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { autoLayout, distances, ensureLayout, fitPlan, syncLayout, zoneGap } from '../src/model/layout';
-import { referenceWarehouse, modelWarehouse, newProject, uid } from '../src/model/defaults';
+import { autoLayout, distances, ensureLayout, feedLine, fitPlan, stripBox, syncLayout, zoneGap } from '../src/model/layout';
+import { referenceWarehouse, modelWarehouse, newProject, pachecoWarehouse, uid } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
 import { parseProject, serialize } from '../src/storage/project';
@@ -156,5 +156,16 @@ describe('DXF', () => {
   it('sin $INSUNITS no supone unidades y un archivo sin trazos queda vacío', () => {
     expect(parseDxf(dxf(0, 'SECTION', 2, 'ENTITIES', 0, 'LINE', 10, 0, 20, 0, 11, 5, 21, 5, 0, 'ENDSEC', 0, 'EOF')).unitsM).toBeNull();
     expect(parseDxf('hola').d).toBe('');
+  });
+  it('cinta de alimentación (la dibujan el 2D y el 3D): en Pacheco sale de la desconsolidación y llega a la punta de la inducción', () => {
+    const L = pachecoWarehouse().layout!, f = feedLine(L, 10)!;
+    const s = L.zones.find(q => q.kind === 'sort')!, d = L.zones.find(q => q.kind === 'decon')!, end = f.path[f.path.length - 1];
+    expect(end[0]).toBeCloseTo(s.x + s.w); // la inducción está del lado de la desconsolidación
+    expect(end[1]).toBeCloseTo(s.y + s.h / 2);
+    expect(f.equip).not.toBeNull();
+    expect(f.stations).toHaveLength(10);
+    for (const st of f.stations) { const [x0, x1, y0, y1] = stripBox(st); expect(x0 >= d.x && x1 <= d.x + d.w && y0 >= d.y && y1 <= d.y + d.h).toBe(true); }
+    // con la desconsolidación pegada al sorter no hay cinta
+    expect(feedLine(autoLayout(referenceWarehouse()), 4)).toBeNull();
   });
 });

@@ -166,6 +166,13 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:8px;
 .p-zt{font-size:10.5px;font-weight:600;fill:var(--text)}
 .p-belt{fill:var(--belt)}
 .p-roll{stroke:var(--surface);stroke-width:1.2;opacity:.6}
+.p-feed{fill:none;stroke:var(--belt);stroke-width:14}
+.p-feedr{fill:none;stroke:var(--surface);stroke-width:12;stroke-dasharray:1.2 10.8;opacity:.6}
+.p-plat{fill:url(#pplat);stroke:var(--line);stroke-width:1}
+.p-mach{fill:var(--text-2);opacity:.75}
+.p-sep{fill:none;stroke:var(--text-2);stroke-width:1.5}
+.p-rej{fill:var(--muted);opacity:.55}
+.halo{paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
 .p-st{fill:var(--surface);stroke:var(--text-2);stroke-width:1.2}
 .p-st2{fill:var(--orange-l);stroke:var(--orange);stroke-width:1.4}
 .p-bk{fill:var(--slot);stroke:var(--slot-b);stroke-width:1.2}
@@ -194,7 +201,6 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:8px;
 .rt.wait rect.b{stroke:var(--orange);stroke-width:2;fill:var(--orange-l)}
 .fxd.pk,.fxd.ct{fill:var(--orange);stroke:var(--orange-d)}
 .fxd.br{fill:var(--green);stroke:var(--green-d)}
-.p-floor.bg{opacity:.35}
 .p-bgimg{opacity:.55}
 .p-cad{fill:none;stroke:var(--text-2);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.65}
 .p-dock{fill:var(--text-2)}
