@@ -266,7 +266,7 @@ export function App() {
               onDelete={id => updateProject(p => { p.scenarios = p.scenarios.filter(s => s.id !== id); })}
               opt={optimizer} onAddScenario={(w, name) => updateProject(p => { const c = { id: uid('e'), name, warehouse: w }; p.scenarios.push(c); p.activeScenario = c.id; })} />}
             {tab === 'config' && <ConfigTab section={section} onEditLayout={() => { setTab('plan'); setPlanEdit(true); }} />}
-            {run && tab === 'report' && <ReportTab w={run.w} r={run.r} k={run.k} rep={rep.s} cmp={freshCmp} text={repText} setText={setRepText} plan={project.plan ?? null} scenario={project.scenarios.find(s => s.id === project.activeScenario)?.name ?? ''} />}
+            {run && tab === 'report' && <ReportTab w={run.w} r={run.r} k={run.k} rep={rep.s} cmp={freshCmp} text={repText} setText={setRepText} scenario={project.scenarios.find(s => s.id === project.activeScenario)?.name ?? ''} />}
           </main>
         </div>
       </div>

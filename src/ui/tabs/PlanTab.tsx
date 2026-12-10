@@ -90,7 +90,7 @@ function KpiBar({ k, prevK, rep, children }: { k: Kpis; prevK: Kpis | null; rep:
 /** Desde este volumen (paquetes por semana) los paquetes que se mueven del 3D arrancan apagados; se prenden a mano. */
 const BIG_PKGS = 50000;
 
-function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
+function PlanView({ w, r, k, prevK, rep, setEdit, onGoConfig }: Props) {
   const onEdit = () => setEdit(true);
   const [zone, setZone] = useState<string | null>(null);
   const [side, setSide] = useState<'left' | 'right'>('right');
@@ -133,7 +133,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   useEffect(() => {
     if (!svgRef.current) return;
     if (ref.current) { cancelAnimationFrame(ref.current.raf); ref.current.fx.clear(); }
-    const G = buildPlan(svgRef.current, w, plan);
+    const G = buildPlan(svgRef.current, w);
     const P = new Player(w, r);
     ref.current = { G, P, fx: new FxLayer(G), raf: 0, last: 0 };
     P.seek(start);
@@ -141,7 +141,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     draw();
     publish();
     return () => { if (ref.current) cancelAnimationFrame(ref.current.raf); };
-  }, [r, plan]);
+  }, [r]);
   /* el 3D se arma al elegirlo y se libera al volver al 2D o al cambiar la bodega */
   useEffect(() => {
     if (mode !== '3d' || !hostRef.current) { draw(); return; }
@@ -159,7 +159,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
   useEffect(() => {
     svgRef.current?.querySelectorAll('.zhit.sel').forEach(e => e.classList.remove('sel'));
     if (zone) svgRef.current?.querySelector(`.zhit[data-zone="${CSS.escape(zone)}"]`)?.classList.add('sel');
-  }, [zone, r, plan]);
+  }, [zone, r]);
   /* línea guía del panel a la zona, en escalones; se rehace si cambia el tamaño */
   useEffect(() => {
     const st = stageRef.current;
@@ -180,7 +180,7 @@ function PlanView({ w, r, k, prevK, rep, plan, setEdit, onGoConfig }: Props) {
     const ro = new ResizeObserver(calc);
     ro.observe(st);
     return () => ro.disconnect();
-  }, [zone, side, r, plan, mode]);
+  }, [zone, side, r, mode]);
   /* el panel se abre del lado contrario a la zona para no taparla */
   const pick = (e: MouseEvent) => {
     const z = (e.target as Element).closest('[data-zone]'), st = stageRef.current;

@@ -194,7 +194,6 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:8px;
 .rt.wait rect.b{stroke:var(--orange);stroke-width:2;fill:var(--orange-l)}
 .fxd.pk,.fxd.ct{fill:var(--orange);stroke:var(--orange-d)}
 .fxd.br{fill:var(--green);stroke:var(--green-d)}
-.p-floor.bg{opacity:.35}
 .p-bgimg{opacity:.55}
 .p-cad{fill:none;stroke:var(--text-2);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.65}
 .p-dock{fill:var(--text-2)}

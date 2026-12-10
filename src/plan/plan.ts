@@ -111,7 +111,8 @@ export function backgroundSvg(bg: PlanBackground | null | undefined): string {
 /** Ancho del distintivo de personal según su texto (figura + «3/4»). */
 const badgeW = (txt: string): number => 19 + txt.length * 5.4;
 
-export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground | null): Geo {
+/** Plano 2D de la simulación (y del reporte). El plano de fondo de la bodega no se dibuja: se ve solo en el editor, para ubicar las zonas. */
+export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
   const L = viewLayout(w), gs = w.groups, so: number[] = [], br: number[] = [];
   gs.forEach((g, i) => (g.dest === 'branch' ? br : so).push(i));
   const G: Geo = { so, br, bk: {}, lane: {}, door: {}, route: [], staff: [], sortC: [0, 0], rvC: [0, 0], brC: [0, 0] };
@@ -131,8 +132,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
   const area = (r: Box, title: string, sub = ''): string => `<rect class="p-area" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"/><text class="p-az" x="${r.x + 7}" y="${r.y + 14}">${title}</text>${sub ? `<text class="p-sm" x="${r.x + 7}" y="${r.y + 25}">${sub}</text>` : ''}`;
 
   let h = `<defs><pattern id="pgrid" width="${K}" height="${K}" patternUnits="userSpaceOnUse"><path d="M${K} 0H0V${K}" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern></defs>`;
-  h += backgroundSvg(bg);
-  h += `<rect class="p-floor${bg ? ' bg' : ''}" x="0" y="0" width="${W}" height="${H}"/><rect class="p-wall" x="0" y="0" width="${W}" height="${H}" rx="4"/>`;
+  h += `<rect class="p-floor" x="0" y="0" width="${W}" height="${H}"/><rect class="p-wall" x="0" y="0" width="${W}" height="${H}" rx="4"/>`;
   /* lo fijo del edificio: oficinas y columnas */
   (L.fixtures ?? []).forEach(f => {
     const x = f.x * K, y = f.y * K, fw = f.w * K, fh = f.h * K;
