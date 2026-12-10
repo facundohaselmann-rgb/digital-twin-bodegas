@@ -53,6 +53,19 @@ describe('plano 3D', () => {
     expect(S.stats.chutes).toBe(ws.sorting.sorter.chutes);
     expect(S.stats.cages).toBe(ws.groups.reduce((a, g) => a + g.services.length, 0));
   });
+  it('la inducción y la boca 1 van en la punta de la cinta más cercana a la desconsolidación', () => {
+    const ws = sorterWarehouse(); normalize(ws);
+    const s = ws.layout!.zones.find(z => z.kind === 'sort')!, d = ws.layout!.zones.find(z => z.kind === 'decon')!, mid = s.x + s.w / 2;
+    const a = buildWorld(ws, null);
+    expect(a.chutes[0].r[0]).toBeLessThan(mid); // modelos: desconsolidación a la izquierda, como siempre
+    expect(a.hub.belt![0].x).toBeLessThan(mid);
+    d.x = s.x + s.w + 1; // la desconsolidación pasa a la derecha del sorter
+    const b = buildWorld(ws, null);
+    expect(b.chutes.length).toBe(a.chutes.length);
+    expect(b.chutes[0].r[0]).toBeGreaterThan(mid);
+    expect(b.hub.belt![0].x).toBeGreaterThan(mid);
+    expect(b.spots.sort.slice(0, ws.sorting.sorter.inductionPoints).every(([x]) => x > mid)).toBe(true); // los puestos de inducción
+  });
   it('bocas asignadas: cada paquete baja por una boca de su servicio; tocar una boca la elige y su etiqueta dice su número y servicio', () => {
     const ws = sorterWarehouse(); normalize(ws);
     const S = buildWorld(ws, null), k = S.chutes.findIndex(c => c.keys[0] === '0-0');

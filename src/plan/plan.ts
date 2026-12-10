@@ -2,7 +2,7 @@
    anima reproduciendo el log de eventos de la simulación. */
 import type { LogEv, Sample, SimResult } from '../engine/simulate';
 import { type Layout, type PlanBackground, type ProcessKey, type Warehouse, type Zone, type ZoneKind } from '../model/types';
-import { autoLayout } from '../model/layout';
+import { autoLayout, inductionAtEnd } from '../model/layout';
 import { DAY, fmtHM, hm } from '../model/time';
 import { nf, t } from '../i18n';
 
@@ -153,16 +153,17 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse, bg: PlanBackground |
   const zs = Z('sort');
   if (zs) {
     const r = R(zs), ST = w.sorting.type, n = ST === 'sorter' ? w.sorting.sorter.inductionPoints : w.capacity.stations.sort;
+    const flip = ST === 'sorter' && inductionAtEnd(L); // inducción en la punta derecha
     G.sortC = [r.x + r.w / 2, r.y + r.h / 2];
     if (ST === 'sorter') {
       const by = r.y + r.h - 18;
       let rolls = '';
       for (let x = r.x + 8; x < r.x + r.w - 4; x += 12) rolls += `<line class="p-roll" x1="${x}" y1="${by + 1}" x2="${x}" y2="${by + 13}"/>`;
       h += `<rect class="p-belt" x="${r.x}" y="${by}" width="${r.w}" height="14" rx="3"/>${rolls}`;
-      G.sortC = [r.x + 10, by + 7];
+      G.sortC = [flip ? r.x + r.w - 10 : r.x + 10, by + 7];
     } else h += `<rect class="p-area" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"/>`;
-    const gap = Math.max(4, Math.min(22, (r.w - 20) / Math.max(1, n)));
-    for (let i = 0; i < n; i++) h += `<rect class="p-st" x="${r.x + 8 + i * gap}" y="${r.y + 5}" width="${Math.min(16, gap - 3)}" height="15" rx="2"/>`;
+    const gap = Math.max(4, Math.min(22, (r.w - 20) / Math.max(1, n))), sw = Math.min(16, gap - 3);
+    for (let i = 0; i < n; i++) h += `<rect class="p-st" x="${flip ? r.x + r.w - 8 - i * gap - sw : r.x + 8 + i * gap}" y="${r.y + 5}" width="${sw}" height="15" rx="2"/>`;
     const label = ST === 'sorter' ? t('plan.sorter', { b: w.sorting.sorter.chutes }) : ST === 'ptl' ? t('plan.ptl') : t('plan.scan1');
     h += `<text class="p-az" x="${r.x + 8}" y="${r.y + 33}">${label}</text><text class="p-sm" id="sq" x="${r.x + 16 + label.length * 6.4}" y="${r.y + 33}"></text>`;
     if (r.h > 44) h += badge('sort', r.x + 7, r.y + 39);

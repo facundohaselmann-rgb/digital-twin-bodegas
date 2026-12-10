@@ -59,6 +59,14 @@ export function fitPlan(p: Project, bg: PlanBackground, f = 1): void {
 
 export const zoneKey = (z: { kind: ZoneKind; ref: string }): string => z.kind + ':' + z.ref;
 
+/** La inducción del sorter va en la punta de la línea más cercana a la desconsolidación (de ahí llega la carga).
+    true = la punta final (derecha si la línea es horizontal, abajo si es vertical); ahí queda también la boca 1. */
+export function inductionAtEnd(L: Layout): boolean {
+  const s = L.zones.find(z => z.kind === 'sort'), d = L.zones.find(z => z.kind === 'decon');
+  if (!s || !d) return false;
+  return s.w >= s.h ? d.x + d.w / 2 > s.x + s.w / 2 : d.y + d.h / 2 > s.y + s.h / 2;
+}
+
 /** Deja una zona por cada elemento de la configuración: conserva las dibujadas, agrega las que faltan y quita las que sobran. */
 export function syncLayout(w: Warehouse): void {
   if (!w.layout) return;
