@@ -81,23 +81,26 @@ Pacheco se arma con los eventos de Tracking desde que arrancó el sorter: la sem
 
 **Llegadas por arribo.** No hay WI-2, así que las llegadas salen de los WI-3 de 5 semanas (02/11 al 06/12, sin el 23/11, día de muy poco volumen): los AWB cuyo primer WI-3 cae a menos de 3 h del anterior llegaron juntos en un arribo, y su llegada es el arranque del escaneo (el primer minuto con 20 WI-3 en 15 min) menos 30 min. Por día de la semana, los arribos de las 5 semanas se agrupan por hora: cada uno queda con su hora mediana, los paquetes de los días en que llega, en qué % de esas semanas llegó y su variación. Quedan 16 arribos, unos 8 por semana y como mucho 3 por día, con 144.000 paquetes por semana esperados; el jueves a la tarde llega el más grande (50.000 paquetes). La misma llegada por arribo se usa para los tiempos reales.
 
+**Salidas con la grilla de CPT.** Las salidas de cada proveedor son los cortes de la grilla de la operación (`dim_cpt`, 51 cortes con sus días, en `cpt` del archivo del país): el camión llega 1 h antes del corte, y el CPT real también se mide contra esos cortes (a tiempo si el RC-0 es antes del corte). Rutas del Norte y LA PAMPA KLOZER no están en la grilla y siguen con las salidas de su RC-0.
+
 ```bash
 npm run calibrar -- tools/paises/argentina.json eventos-tracking-AR.csv --arribos eventos-WI3-AR.csv
 ```
 
-- **De los eventos:** los arribos, los 32 proveedores con su % (cada uno con su boca y su despacho; MilkRun es Rutas del Norte; Buscalibre, RETENER y PUM no se toman como proveedores), sus salidas (RC-0) y el perfil del paquete (1,2 kg). Los horarios de salida varían de un día a otro porque la carga no se recibe todos los días.
+- **De los eventos:** los arribos, los 32 proveedores con su % (cada uno con su boca y su despacho; MilkRun es Rutas del Norte; Buscalibre, RETENER y PUM no se toman como proveedores) y el perfil del paquete (1,2 kg).
+- **De la operación:** la grilla de CPT con los cortes de cada proveedor.
 - **Del plano y la propuesta del sorter:** el layout, las 50 bocas más 2 de rechazo, 7.500 paquetes por hora y la inducción automática con 10 puestos de volcado.
 - **Operación, supuesta hasta tenerla:** un turno continuo de 24 h los 7 días (el sorter escanea de lunes a sábado y los domingos también se despacha), con 6 personas por proceso, y los tiempos de catálogo.
 
 | Indicador | Real, calibración | MAT | Real, validación (5/12) | MAT |
 |---|---|---|---|---|
 | Paquetes por semana | 153.268 | 148.024 (−3 %) | 69.786 | 46.338 (−34 %) |
-| Llegada → salida, media | 28,8 h | 26,3 h (−9 %) | 44,4 h | 18,1 h (−59 %) |
-| Llegada → salida, P90 | 54,1 h | 51,5 h (−5 %) | 81,6 h | 30,7 h (−62 %) |
-| CPT a tiempo (a la salida) | 63,8 % | 81,2 % (+27 %) | 70,5 % | 94,4 % (+34 %) |
-| Sorting después de las 18 h | 26,3 % | 39,7 % (+51 %) | 27,5 % | 32,3 % (+17 %) |
+| Llegada → salida, media | 28,8 h | 28,9 h (0 %) | 44,4 h | 21,1 h (−52 %) |
+| Llegada → salida, P90 | 54,1 h | 55,7 h (+3 %) | 81,6 h | 40,4 h (−51 %) |
+| CPT a tiempo (a la salida) | 63,0 % | 81,1 % (+29 %) | 71,1 % | 94,1 % (+32 %) |
+| Sorting después de las 18 h | 26,3 % | 39,9 % (+51 %) | 27,5 % | 30,5 % (+11 %) |
 
-Con la llegada por arribo, los tiempos reales son más largos que antes (la llegada es la del camión, no la de cada AWB) y el CPT real baja. MAT queda dentro del 10 % en volumen y en tiempos de la semana de calibración; el CPT y el sorting de la noche todavía no: las salidas siguen siendo un horario típico por proveedor sacado del RC-0 (el próximo paso las reemplaza por la grilla de CPT) y los arribos grandes llegan a la tarde y a la noche. La validación es corta y rara (el feriado, el último día incompleto y paquetes de los arribos de la semana anterior), así que ahí MAT no la sigue.
+MAT queda dentro del 10 % en volumen y en tiempos de la semana de calibración. El CPT a tiempo y el sorting de la noche todavía no: con un turno continuo de 24 h (supuesto), MAT clasifica apenas llega la carga, incluso de noche, y llega a más cortes que la operación real; los turnos y la dotación reales son lo próximo a calibrar. El lunes MAT casi no despacha porque la semana simulada arranca vacía: lo que llega el fin de semana anterior y sale el lunes no está. La validación es corta y rara (el feriado, el último día incompleto y paquetes de los arribos de la semana anterior), así que ahí MAT no la sigue.
 
 ### Calibrar otro país
 
@@ -107,6 +110,7 @@ Todo lo que es propio de un país está en su archivo de `tools/paises` (el de J
 - **Grupos:** `grupos` es una lista de reglas en orden. Una fila es del grupo si su servicio o su provider coincide con la expresión (sin importar mayúsculas), y gana la primera regla que coincide. Lo que no coincide con ninguna queda fuera.
 - **Carteros:** `carteros` dice qué grupo retira con carteros, a qué hora y qué días. La salida real de esos paquetes es el primer retiro después de su RC-0. Sin carteros, todos los grupos salen en camión.
 - **Reglas de los datos:** `llegadaAntesDelPrimerEscaneoMin`, `minPaquetesPorSalida`, `minPaquetesPorServicio` y `ventanaDeCargaMin`.
+- **Grilla de CPT (opcional):** `cpt` con los cortes de cada proveedor (proveedor, hora y días). Reemplazan a las salidas sacadas del RC-0 y el CPT real se mide contra ellos.
 - **Arribos (opcional):** `llegadas` con las semanas de WI-3, los días que no cuentan, el margen, la separación entre arribos y los paquetes mínimos; se corre con `--arribos <wi3.csv>` (paquete, fecha_hora_wi3, awb). Sin `llegadas`, cada AWB es una llegada.
 - **Operación:** `operacion` con el tipo de sorting, las estaciones y el turno con su dotación. No sale de los datos y se ajusta comparando con lo real.
 
