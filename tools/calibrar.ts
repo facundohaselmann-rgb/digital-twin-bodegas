@@ -9,7 +9,7 @@
    2. Simula esa bodega y compara con lo real en las semanas de calibración y en la de validación.
    Los CSV no se guardan en el repositorio: solo los números agregados. */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { arriboProgram, arribos, awbArrivals, boxMix, departures, departureSlots, groupData, groupMatcher, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type GroupRule, type InboundSlot, type Pack, type RealKpis } from '../src/calib/tracking';
+import { arriboProgram, arribos, awbArrivals, boxMix, departures, departureSlots, groupData, groupMatcher, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type GroupRule, type InboundSlot, type Pack, type RealKpis, type TrackRow } from '../src/calib/tracking';
 import { containerSize, parseActivity, scanTimes } from '../src/calib/activity';
 import { countryFrom, pachecoFrom, type CountryData, type CountryOperation } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
@@ -26,6 +26,9 @@ interface CountryConfig {
   /** Arribos por camión (con --arribos): semanas de WI-3 que arman el programa, días que no cuentan, margen antes del arranque del escaneo,
       separación mínima entre dos arribos y paquetes mínimos de un arribo. */
   llegadas?: { semanas: [string, string]; excluirDias: string[]; margenMin: number; separacionMin: number; minPaquetes: number };
+  /** Cortes de CPT de la operación (la grilla): proveedor, hora y días. Reemplazan a las salidas sacadas del RC-0 de su grupo;
+      el camión llega `ventanaDeCargaMin` antes del corte. Un grupo sin cortes sigue con los del RC-0. */
+  cpt?: { proveedor: string; corte: string; dias: boolean[] }[];
 }
 const args = process.argv.slice(2), at = args.indexOf('--arribos'), W3 = at >= 0 ? args.splice(at, 2)[1] : undefined;
 const [CFG, FILE, ACT] = args;
@@ -50,6 +53,14 @@ const pickups = BRANCH ? Array.from({ length: Math.ceil((VAL[1] - CAL[0]) / 1440
 if (BRANCH) deps.set(BRANCH, pickups);
 const exitOf = (p: Pack, g: string) => (g === BRANCH ? pickups.find(t => t >= p.rc0! - 30) : p.rc0);
 const depsIn = ([a, b]: number[]) => new Map([...deps].map(([g, l]) => [g, l.filter(t => t >= a && t < b + 2 * 1440)]));
+/* cortes de la grilla de CPT de cada grupo, con las mismas reglas de grupo (por proveedor) */
+const cptOf = (g: string) => (P.cpt ?? []).filter(c => groupOf({ provider: c.proveedor, service: '' } as TrackRow) === g);
+/** CPT reales de cada grupo en un período: los cortes de la grilla en sus días (o, sin grilla, las salidas del RC-0). */
+const cptIn = ([a, b]: number[]) => new Map([...new Set([...deps.keys(), ...(P.cpt ?? []).map(c => groupOf({ provider: c.proveedor, service: '' } as TrackRow)!)])].map(g => {
+  const cs = cptOf(g);
+  return [g, cs.length ? Array.from({ length: (b - a) / 1440 + 3 }, (_, i) => a + i * 1440).flatMap(d => cs.filter(c => c.dias[weekday(d)]).map(c => d + hm(c.corte)!)).sort((x, y) => x - y)
+    : depsIn([a, b]).get(g) ?? []] as const;
+}));
 /** "2, 9 y 16/11/2026": el primer día de cada semana de calibración. */
 const weeksLabel = (() => {
   const d = Array.from({ length: WEEKS }, (_, i) => new Date((CAL[0] + i * 7 * 1440) * 60000)), last = d[d.length - 1];
@@ -74,12 +85,13 @@ const inVal = (LL ? arriboProgram(arribos(all, LL).filter(a => a.t >= VAL[0] && 
 const data: CountryData = {
   pais: P.pais,
   operacion: P.operacion,
-  fuente: `Eventos de Tracking de ${P.pais}, semanas del ${weeksLabel} (${cal.length} paquetes)` + (LL ? `; arribos con los WI-3 del ${LL.semanas[0]} al ${new Date(W3R[1] * 60000 - 864e5).toLocaleDateString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} (${w3.length} paquetes)` : ''),
+  fuente: `Eventos de Tracking de ${P.pais}, semanas del ${weeksLabel} (${cal.length} paquetes)` + (P.cpt ? `; salidas con la grilla de CPT (${P.cpt.length} cortes)` : '') + (LL ? `; arribos con los WI-3 del ${LL.semanas[0]} al ${new Date(W3R[1] * 60000 - 864e5).toLocaleDateString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} (${w3.length} paquetes)` : ''),
   packageProfile: groupData(cal, () => 'todos', 0)[0].profile!,
   inbound: inCal,
   mix: { boxes: mix.boxesPct, uld: 0, loose: 100 - mix.boxesPct }, pkgsPerBox: mix.pkgsPerBox,
   groups: groups.map(g => ({ ...g, dest: g.name === BRANCH ? 'branch' : 'stageout', reverify: g.name !== BRANCH,
-    outbound: g.name === BRANCH ? [] : slots(g.name).map(s => ({ days: s.days, arrival: fmtHM(s.time - LOAD_WINDOW) })) })),
+    outbound: g.name === BRANCH ? [] : cptOf(g.name).length ? cptOf(g.name).map(c => ({ days: [...c.dias], arrival: fmtHM(hm(c.corte)! - LOAD_WINDOW) }))
+      : slots(g.name).map(s => ({ days: s.days, arrival: fmtHM(s.time - LOAD_WINDOW) })) })),
   routes: BRANCH ? { count: Math.min(60, groups.find(g => g.name === BRANCH)?.services.length ?? 1),
     windows: [{ name: PICKUP < 13 * 60 ? 'Mañana' : 'Tarde', days: [...P.carteros!.dias], first: fmtHM(PICKUP), everyMin: 0 }] } : { count: 1, windows: [] },
 };
@@ -89,7 +101,7 @@ if (ACT) { // actividad de usuarios, solo las semanas de calibración
   data.scan1Sec = sec; data.containerPkgs = containerSize(act);
   data.fuente += `; actividad de usuarios (${n} escaneos WI-3 seguidos)`;
 }
-const real = { cal: realKpis(cal, arr, depsIn(CAL), groupOf, WEEKS, 240, exitOf), val: realKpis(val, arr, depsIn(VAL), groupOf, 1, 240, exitOf) };
+const real = { cal: realKpis(cal, arr, cptIn(CAL), groupOf, WEEKS, 240, exitOf), val: realKpis(val, arr, cptIn(VAL), groupOf, 1, 240, exitOf) };
 writeFileSync(new URL('../' + P.salida, import.meta.url), JSON.stringify(data, null, 1) + '\n');
 
 /* comparación: MAT con lo derivado, promedio de RUNS corridas; la validación usa las llegadas reales de su semana */

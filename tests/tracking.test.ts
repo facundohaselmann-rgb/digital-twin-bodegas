@@ -103,6 +103,13 @@ describe('calibración por país', () => {
     expect(cfg.carteros.grupo).toBe('Kingston Branch');
     expect([...cfg.calibracion, ...cfg.validacion].every((d: string) => Number.isFinite(parseTime(d + ' 00:00')))).toBe(true);
   });
+  it('Argentina: cada corte de la grilla de CPT cae en un grupo, y las salidas de Pacheco son esos cortes (el camión llega 1 h antes)', () => {
+    const ar = JSON.parse(readFileSync('tools/paises/argentina.json', 'utf8')), g = groupMatcher(ar.grupos);
+    expect(ar.cpt.length).toBe(51);
+    expect(ar.cpt.filter((c: { proveedor: string }) => !g(row(c.proveedor, '')))).toEqual([]);
+    const pac = JSON.parse(readFileSync('src/model/pacheco.json', 'utf8')), caba = pac.groups.find((x: { name: string }) => x.name === 'Sucursal CABA');
+    expect(caba.outbound).toEqual([{ days: [true, true, true, true, true, true, false], arrival: '03:00' }, { days: [false, false, true, true, false, false, false], arrival: '11:00' }]);
+  });
   it('un país nuevo se arma solo con sus datos: nombre, sorting, estaciones y turno', () => {
     const d = structuredClone(jamaica) as CountryData;
     d.pais = 'Argentina'; d.operacion.sorting = 'sorter'; d.operacion.estaciones.sort = 6;
