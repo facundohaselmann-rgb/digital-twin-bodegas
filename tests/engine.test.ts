@@ -9,6 +9,37 @@ import { WEEK } from '../src/model/time';
 
 const base = () => { const w = referenceWarehouse(); normalize(w); return w; };
 
+describe('puertas y autoelevadores', () => {
+  const run = (f: (w: ReturnType<typeof base>) => void) => { const w = base(); f(w); normalize(w); return simulate(w, { seed: 1, log: false }); };
+  it('sin puertas ni autoelevadores no hay cuenta de puertas y la corrida es la de siempre', () => {
+    const a = run(() => {}), b = run(w => { w.capacity.doors = 0; w.capacity.forklifts = 0; });
+    expect(a.docks).toBeNull();
+    expect([b.totals.finished, b.exit.time.mean]).toEqual([a.totals.finished, a.exit.time.mean]);
+  });
+  it('con menos puertas los camiones esperan más en playa, y se procesa todo igual', () => {
+    const one = run(w => { w.capacity.doors = 1; }), four = run(w => { w.capacity.doors = 4; });
+    expect(one.docks!.doors).toBe(1);
+    expect(one.docks!.inWait.max + one.docks!.outWait.max).toBeGreaterThan(four.docks!.inWait.max + four.docks!.outWait.max);
+    expect(one.docks!.doorBusyPct).toBeGreaterThan(four.docks!.doorBusyPct);
+    expect(one.totals.pkgs).toBe(four.totals.pkgs);
+  });
+  it('un arribo grande llega en varios camiones, cada uno con su puerta', () => {
+    const r = run(w => { w.capacity.doors = 1; w.capacity.inTruckPkgs = 100; });
+    expect(r.docks!.inWait.max).toBeGreaterThan(0); // con una sola puerta, los camiones del mismo arribo se esperan
+  });
+  it('con autoelevadores las cajas llegan en pallets: todo se descarga, y con más autoelevadores, antes', () => {
+    // todo en cajas, en pallets de 2: la descarga la hacen solo los autoelevadores
+    const pal = (n: number) => run(w => { w.capacity.forklifts = n; w.inbound.forEach(t => { t.mix = { boxes: 100, uld: 0, loose: 0 }; t.boxesPerPallet = 2; }); });
+    const one = pal(1), three = pal(3), plain = run(w => w.inbound.forEach(t => { t.mix = { boxes: 100, uld: 0, loose: 0 }; }));
+    const unload = (r: typeof one) => r.inbound.reduce((a, t) => a + (t.unloadEnd! - t.arrival), 0) / r.inbound.length;
+    expect(one.inbound.every(t => t.unloadEnd != null)).toBe(true);
+    expect(unload(one)).toBeGreaterThan(unload(three));
+    expect(one.totals.pkgs).toBe(plain.totals.pkgs);
+    expect(one.docks!.forklifts).toBe(1);
+    expect(one.docks!.forkBusyPct).toBeGreaterThan(three.docks!.forkBusyPct);
+  });
+});
+
 describe('arribos ocasionales', () => {
   it('un camión con frecuencia 0 nunca llega; con 50, llega en parte de las semanas simuladas; con 100, como antes', () => {
     const w = base(), n = (ws: typeof w, seed: number) => simulate(ws, { seed, log: false }).inbound.length;

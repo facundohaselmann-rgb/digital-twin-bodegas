@@ -17,6 +17,7 @@ export const DEFAULT_TIMES: Record<TimeKey, Tri> = {
   unloadBox: { min: 0.3, mode: 0.5, max: 0.8 },     // min por caja
   unloadUld: { min: 2, mode: 3, max: 5 },           // min por ULD (transpaleta)
   unloadLoose: { min: 3, mode: 4, max: 7 },         // s por paquete suelto
+  unloadPallet: { min: 1.5, mode: 2, max: 2.5 },    // min por pallet con autoelevador, del camión al stage in
   openBox: { min: 1, mode: 1.5, max: 2.5 },         // min por caja
   emptyUld: { min: 6, mode: 8, max: 12 },           // min por ULD
   sort: { min: 4.5, mode: 6, max: 9 },              // s por paquete, manual con PDA (~550 paq/h)
@@ -131,7 +132,7 @@ export function countryFrom(d: CountryData): Warehouse {
     seed: 1,
     packageProfile: { ...d.packageProfile },
     inbound: d.inbound.map(i => ({ id: uid('i'), name: i.name, days: days(i.days), arrival: i.arrival, packages: i.packages, mix: { ...d.mix },
-      pkgsPerBox: d.pkgsPerBox, pkgsPerUld: 150, volumeVarPct: i.volumeVarPct, timeVarMin: i.timeVarMin, freqPct: i.freqPct ?? 100 })),
+      pkgsPerBox: d.pkgsPerBox, pkgsPerUld: 150, volumeVarPct: i.volumeVarPct, timeVarMin: i.timeVarMin, freqPct: i.freqPct ?? 100, boxesPerPallet: 0 })),
     groups: d.groups.map(g => ({ id: uid('g'), name: g.name, confirmed: true, sharePct: g.sharePct, reverify: g.reverify, dest: g.dest,
       services: g.services.map(v => ({ id: uid('s'), name: v.name, confirmed: true, weight: v.weight })),
       outbound: g.outbound.map(o => ({ id: uid('o'), days: days(o.days), arrival: o.arrival })), profile: g.profile ? { ...g.profile } : null })),
@@ -141,7 +142,7 @@ export function countryFrom(d: CountryData): Warehouse {
       // la caja del WI-3 es la misma que se cierra y se despacha: canasto y contenedor con los paquetes medidos
       basketPkgs: cont || 60, basketLiters: 500, containerPkgs: cont || 150, containerLiters: 1500,
       stageOutSlots: 6, truckM3: 18, truckKg: 3500,
-      stations: { ...op.estaciones },
+      stations: { ...op.estaciones }, doors: 0, forklifts: 0, outDoorMin: 20, inTruckPkgs: 0,
     },
     shifts: [{ id: uid('t'), name: T.nombre, days: days(T.dias), start: T.inicio, end: T.fin,
       breaks: T.pausa ? [{ start: T.pausa.inicio, minutes: T.pausa.minutos }] : [], productivityPct: T.productividad, costPerHour: T.costoHora, night: false, overtimeHours: T.horasExtra,
@@ -201,7 +202,7 @@ function referenceBase(): Warehouse {
     capacity: {
       basketPkgs: 60, basketLiters: 500, containerPkgs: 150, containerLiters: 1500,
       stageOutSlots: 6, truckM3: 18, truckKg: 3500,
-      stations: { sort: 4, reverify: 2, branch: 2 },
+      stations: { sort: 4, reverify: 2, branch: 2 }, doors: 0, forklifts: 0, outDoorMin: 20, inTruckPkgs: 0,
     },
     shifts,
     outboundLoadWindowMin: 30,
@@ -324,9 +325,11 @@ export function pachecoFrom(d: CountryData): Warehouse {
     name: 'Pacheco', notes: `${d.fuente}. Turno, dotación y tiempos: supuestos de catálogo.`,
     // cada proveedor con su boca y su despacho
     groups: c.groups.map(g => ({ ...g, reverify: false, dest: 'stageout' as const, services: [{ id: uid('s'), name: g.name, confirmed: true, weight: 1 }] })),
+    inbound: c.inbound.map(t => ({ ...t, boxesPerPallet: 48 })),
     routes: { count: 0, windows: [] }, // sin rutas: todo sale por camión
     times: { ...c.times, induct: { min: 1.5, mode: 2, max: 2.5 } }, // volcado a la cinta: el singulador separa solo
-    capacity: { ...c.capacity, stageOutSlots: 8, truckM3: 60, truckKg: 15000 },
+    // 4 puertas para entrar y salir, 2 autoelevadores; camiones de entrada de 15 a 20 mil paquetes en pallets (unos 26 de 48 cajas de 14)
+    capacity: { ...c.capacity, stageOutSlots: 8, truckM3: 60, truckKg: 15000, doors: 4, forklifts: 2, outDoorMin: 20, inTruckPkgs: 17500 },
     sorting: { type: 'sorter', sorter: { inductionPoints: 10, machinePerHour: 7500, chutes: 50, maxKg: 30, maxLengthCm: 50, maxWidthCm: 40, maxHeightCm: 40, noReadPct: 2 } },
     costs: { ...c.costs, fixed: defaultFixedCosts('large') },
     returns: { ...c.returns, postmanPct: 0, branchPct: 0 },
@@ -343,7 +346,7 @@ function pachecoLayout(w: Warehouse): Layout {
     z('decon', '', 50.9, 38.5, 3.4, 9.9),   // puestos de volcado sobre la cinta de alimentación
     z('hospital', '', 0.4, 9.4, 4.2, 7),    // junto a las bocas de rechazo
     z('reverify', '', 0.4, 17, 4.2, 2.6),   // nadie reverifica, pero toda bodega tiene la zona
-    z('inbound', '', 3.6, 55, 5.2, H - 55), // puerta 2
+    z('inbound', '', 20.6, 54.4, 13.6, 5), // stage in: detrás de las puertas, con pasillo hasta la pared
     z('returns', '', 0.4, 46, 3, 7),
     z('rt2Door', '', 0.9, H - 0.5, 2.4, 0.5)]; // puerta 1
   // zona de cada proveedor junto a sus bocas (con sus sacas), del lado de la cinta donde tiene más; las bocas, donde las dibuja el 3D

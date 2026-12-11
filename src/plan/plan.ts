@@ -168,6 +168,7 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
   /** Zona con título; `under`: lo que va entre el fondo y los textos (la cinta que cruza la desconsolidación). */
   const area = (r: Box, title: string, sub = '', under = ''): string => `<rect class="p-area" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"/>${under}<text class="p-az${under ? ' halo' : ''}" x="${r.x + 7}" y="${r.y + 14}">${title}</text>${sub ? `<text class="p-sm" x="${r.x + 7}" y="${r.y + 25}">${sub}</text>` : ''}`;
   const fl = w.sorting.type === 'sorter' ? feedLine(L, w.sorting.sorter.inductionPoints) : null;
+  const pal = palletized(w); // la zona de descarga es el stage in de los pallets
 
   let h = `<defs><pattern id="pgrid" width="${K}" height="${K}" patternUnits="userSpaceOnUse"><path d="M${K} 0H0V${K}" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern>`
     + `<pattern id="pplat" width="${K}" height="${K}" patternUnits="userSpaceOnUse"><path d="M10 7v6M7 10h6" stroke="var(--muted)" stroke-width="1" opacity=".5"/></pattern></defs>`;
@@ -184,11 +185,11 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
   const zi = Z('inbound');
   if (zi) {
     const r = R(zi);
-    h += area(r, t('plan.inbound'), t('plan.unloading')) + `<text class="p-sm" id="ind" x="${r.x + 7}" y="${r.y + 37}"></text>`;
+    h += area(r, pal ? t('plan.stageIn') : t('plan.inbound'), pal ? t('plan.pallets') : t('plan.unloading')) + `<text class="p-sm" id="ind" x="${r.x + 7}" y="${r.y + 37}"></text>`;
     const cols = Math.max(1, Math.floor((r.w - 14) / 11.5)), rows = Math.max(0, Math.floor((r.h - 81) / 11));
     for (let i = 0; i < Math.min(24, cols * rows); i++) h += `<rect id="ibx${i}" class="p-box" x="${r.x + 7 + (i % cols) * 11.5}" y="${r.y + 43 + Math.floor(i / cols) * 11}" width="9" height="9" rx="1.2" style="display:none"/>`;
     h += `<text class="p-md" id="stB" x="${r.x + 7}" y="${r.y + r.h - 32}"></text><text class="p-md" id="stU" x="${r.x + 7}" y="${r.y + r.h - 20}"></text><text class="p-md" id="stL" x="${r.x + 7}" y="${r.y + r.h - 8}"></text>`;
-    h += cornerBadge('unload', r, t('plan.inbound'));
+    h += cornerBadge('unload', r, pal ? t('plan.stageIn') : t('plan.inbound'));
   }
   const zd = Z('decon');
   if (zd) { const r = R(zd); h += area(r, `<tspan style="font-size:7.6px;letter-spacing:0">${t('plan.decon')}</tspan>`, '', fl ? feedSvg(fl) : '') + (fl ? `<text class="p-val" id="opn" x="${r.x - 6}" y="${r.y + 14}" text-anchor="end"></text>` : `<text class="p-val" id="opn" x="${r.x + 7}" y="${r.y + 36}"></text>`) + badge('decon', r.x + r.w - 5, r.y + r.h - 20, true); }
@@ -366,6 +367,8 @@ function nextArrival(w: Warehouse, gi: number, tNow: number): number | null {
 }
 const dayTime = (x: number) => `${t('d' + (Math.floor(x / DAY) % 7))} ${fmtHM(x)}`;
 
+/** Con autoelevadores y pallets, la zona de descarga es el stage in (en el 2D y en el 3D). */
+export const palletized = (w: Warehouse): boolean => (w.capacity.forklifts ?? 0) > 0 && w.inbound.some(t => (t.boxesPerPallet ?? 0) > 0);
 /** Puerta de salida: los grupos con la misma puerta comparten camión (en el 2D y en el 3D). */
 export const doorKey = (z: Zone): string => [z.x, z.y, z.w, z.h].map(v => v.toFixed(1)).join(':');
 /** Nombre en el camión: el del grupo y, si la puerta es compartida, cuántos grupos más la usan. */

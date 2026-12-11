@@ -61,6 +61,7 @@ export function normalize(w: Warehouse): Warning[] {
     t.volumeVarPct = num(t.volumeVarPct, 0, 0, 90);
     t.timeVarMin = num(t.timeVarMin, 0, 0, 600);
     t.freqPct = num(t.freqPct, 100, 0, 100);
+    t.boxesPerPallet = int(t.boxesPerPallet, 0, 0, 1000);
   });
   if (!w.inbound.some(t => t.packages > 0 && t.days.some(Boolean))) W.push({ key: 'w.noInbound' });
 
@@ -114,6 +115,10 @@ export function normalize(w: Warehouse): Warning[] {
   c.stations.sort = int(c.stations.sort, 4, 1, 500);
   c.stations.reverify = int(c.stations.reverify, 2, 1, 500);
   c.stations.branch = int(c.stations.branch, 2, 1, 500);
+  c.doors = int(c.doors, 0, 0, 100);
+  c.forklifts = int(c.forklifts, 0, 0, 100);
+  c.outDoorMin = num(c.outDoorMin, 20, 1, 600);
+  c.inTruckPkgs = int(c.inTruckPkgs, 0, 0, 1e6);
   w.outboundLoadWindowMin = num(w.outboundLoadWindowMin, 30, 0, 1440);
   w.volumePct = num(w.volumePct, 100, 1, 1000);
   const fixed = Array.isArray(w.costs?.fixed) ? w.costs.fixed : defaultFixedCosts();
@@ -138,9 +143,9 @@ export function normalize(w: Warehouse): Warning[] {
 
   /* traslados y layout */
   const tv = w.travel ?? DEFAULT_TRAVEL, sp = tv.speeds ?? DEFAULT_TRAVEL.speeds, md = (tv.modes ?? {}) as Record<string, unknown>;
-  const mode = (v: unknown, d: TravelMode): TravelMode => (v === 'walk' || v === 'cart' || v === 'jack' ? v : d);
+  const mode = (v: unknown, d: TravelMode): TravelMode => (v === 'walk' || v === 'cart' || v === 'jack' || v === 'forklift' ? v : d);
   w.travel = {
-    speeds: { walk: num(sp.walk, 1.2, 0.05, 20), cart: num(sp.cart, 1, 0.05, 20), jack: num(sp.jack, 0.8, 0.05, 20) },
+    speeds: { walk: num(sp.walk, 1.2, 0.05, 20), cart: num(sp.cart, 1, 0.05, 20), jack: num(sp.jack, 0.8, 0.05, 20), forklift: num(sp.forklift, 2, 0.05, 20) },
     handleSec: num(tv.handleSec, 30, 0, 3600),
     modes: Object.fromEntries(LEGS.map(l => [l, mode(md[l], DEFAULT_TRAVEL.modes[l])])) as typeof DEFAULT_TRAVEL.modes,
   };

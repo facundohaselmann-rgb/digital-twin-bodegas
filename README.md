@@ -26,6 +26,7 @@ Cada cambio se vuelve a simular al instante y se puede deshacer (↶ o Ctrl+Z, h
 | Horas extra | Cada turno puede quedarse después de hora, hasta las horas extra que le cargues, mientras haya trabajo. Con 0 horas extra el trabajo queda pendiente para el turno o día siguiente |
 | Perfil de paquete | Peso y medidas medios con variación, por bodega o por grupo de sorting |
 | Capacidades | Canastos, contenedores y camiones de salida se llenan por cantidad, volumen y peso. Estaciones de Scan 1, Scan 2 y sorting de rutas |
+| Puertas y autoelevadores | Opcional (0 = sin límite, como antes). Puertas compartidas por la entrada y la salida, por prioridad de corte: el camión de entrada (hasta N paquetes por camión) ocupa una mientras se descarga y el de salida atraca sus últimos minutos antes del corte. Con autoelevadores y cajas por pallet, las cajas llegan en pallets que el autoelevador baja al stage in y lleva a la desconsolidación (desarmarlo suma un 10 % a abrir sus cajas). Resultado: ocupación, esperas y camiones de salida tarde |
 | Procesos | Descarga → desconsolidación → sorting (Scan 1) → cierre de canastos por camión → reverificación (Scan 2) y contenedores → Stage out → carga en camiones de salida (RC-0) / Branch → rutas → carteros |
 | Sorting de entrada | Uno por bodega: **manual con PDA**, **Pick to Light** o **sorter automático** (puntos de inducción, capacidad de la máquina, bocas, límites de peso y medidas, no leídos). Los paquetes que no entran en el sorter y las bocas compartidas se clasifican a mano. Las bocas se asignan solas: una por servicio y las que sobran, según el volumen esperado; si hay más servicios que bocas, se reparten en ronda y comparten las primeras (por ahora no se editan). En el plano, la inducción va en la punta de la cinta más cercana a la desconsolidación (de ahí llega la carga) y la boca 1 queda a su lado; no cambia la simulación. El sorting de rutas y la reverificación son siempre manuales con PDA |
 | Hospital | % de excepciones en Scan 1 (más los no leídos del sorter). Un % se reetiqueta y vuelve a sorting; el resto va a destrucción |
@@ -83,22 +84,25 @@ Pacheco se arma con los eventos de Tracking desde que arrancó el sorter: la sem
 
 **Salidas con la grilla de CPT.** Las salidas de cada proveedor son los cortes de la grilla de la operación (`dim_cpt`, 51 cortes con sus días, en `cpt` del archivo del país): el camión llega 1 h antes del corte, y el CPT real también se mide contra esos cortes (a tiempo si el RC-0 es antes del corte). Rutas del Norte y LA PAMPA KLOZER no están en la grilla y siguen con las salidas de su RC-0.
 
+**Puertas y autoelevadores.** Las 4 puertas del plano (P1 a P4) son de entrada y de salida, y se asignan por prioridad: primero el camión con el corte más cercano (el de entrada, por el CPT más próximo de lo que trae). Cada arribo llega en camiones de hasta 17.500 paquetes y cada uno ocupa una puerta mientras se descarga. Las cajas vienen en pallets de 48: uno de los 2 autoelevadores baja cada pallet al stage in (frente a las puertas) y después lo lleva a la desconsolidación, donde desarmarlo lleva lo mismo que abrir sus cajas más un 10 %. El camión de salida prepara su carga desde que llega, atraca 20 min antes del corte y se va a los 20 min de tener puerta; si espera puerta, sale tarde. En una semana las puertas están ocupadas el 7 % del tiempo y los autoelevadores el 4 %; unos 25 de 149 camiones de salida esperan puerta (hasta 22 min) y salen tarde.
+
 ```bash
 npm run calibrar -- tools/paises/argentina.json eventos-tracking-AR.csv --arribos eventos-WI3-AR.csv
 ```
 
 - **De los eventos:** los arribos, los 32 proveedores con su % (cada uno con su boca y su despacho; MilkRun es Rutas del Norte; Buscalibre, RETENER y PUM no se toman como proveedores) y el perfil del paquete (1,2 kg).
 - **De la operación:** la grilla de CPT con los cortes de cada proveedor.
-- **Del plano y la propuesta del sorter:** el layout, las 50 bocas más 2 de rechazo, 7.500 paquetes por hora y la inducción automática con 10 puestos de volcado.
+- **Del plano y la propuesta del sorter:** el layout, las 50 bocas más 2 de rechazo, 7.500 paquetes por hora, la inducción automática con 10 puestos de volcado y las 4 puertas.
+- **De la operación (supuestos acordados):** camiones de entrada de hasta 17.500 paquetes, pallets de 48 cajas, 2 autoelevadores y 20 min de carga en la puerta.
 - **Operación, supuesta hasta tenerla:** un turno continuo de 24 h los 7 días (el sorter escanea de lunes a sábado y los domingos también se despacha), con 6 personas por proceso, y los tiempos de catálogo.
 
 | Indicador | Real, calibración | MAT | Real, validación (5/12) | MAT |
 |---|---|---|---|---|
 | Paquetes por semana | 153.268 | 148.024 (−3 %) | 69.786 | 46.338 (−34 %) |
-| Llegada → salida, media | 28,8 h | 28,9 h (0 %) | 44,4 h | 21,1 h (−52 %) |
-| Llegada → salida, P90 | 54,1 h | 55,7 h (+3 %) | 81,6 h | 40,4 h (−51 %) |
-| CPT a tiempo (a la salida) | 63,0 % | 81,1 % (+29 %) | 71,1 % | 94,1 % (+32 %) |
-| Sorting después de las 18 h | 26,3 % | 39,9 % (+51 %) | 27,5 % | 30,5 % (+11 %) |
+| Llegada → salida, media | 28,8 h | 28,4 h (−1 %) | 44,4 h | 21,5 h (−52 %) |
+| Llegada → salida, P90 | 54,1 h | 54,9 h (+1 %) | 81,6 h | 40,4 h (−50 %) |
+| CPT a tiempo (a la salida) | 63,0 % | 80,8 % (+28 %) | 71,1 % | 95,1 % (+34 %) |
+| Sorting después de las 18 h | 26,3 % | 43,8 % (+66 %) | 27,5 % | 35,8 % (+30 %) |
 
 MAT queda dentro del 10 % en volumen y en tiempos de la semana de calibración. El CPT a tiempo y el sorting de la noche todavía no: con un turno continuo de 24 h (supuesto), MAT clasifica apenas llega la carga, incluso de noche, y llega a más cortes que la operación real; los turnos y la dotación reales son lo próximo a calibrar. El lunes MAT casi no despacha porque la semana simulada arranca vacía: lo que llega el fin de semana anterior y sale el lunes no está. La validación es corta y rara (el feriado, el último día incompleto y paquetes de los arribos de la semana anterior), así que ahí MAT no la sigue.
 
@@ -167,4 +171,5 @@ Los CSV con datos de paquetes **no se suben a este repositorio** (están en `.gi
 - **Personal por puesto:** distintivo de personal por zona, ociosos en Personal ahora y horas trabajadas por puesto en Resultados.
 - **Iteración 8:** calibración de Jamaica con los eventos de Tracking (`npm run calibrar`); horas extra para cualquier turno.
 - **Vista 3D (3 de 4):** el plano en 3D con el momento del reproductor, los paquetes que se mueven, la gente caminando con lo que lleva y las bocas del sorter asignadas; sigue Pacheco. Editar las bocas queda para cuando haya una bodega con sorter calibrada.
+- **Arribos de Argentina:** llegadas por arribo desde 5 semanas de WI-3, salidas con la grilla de CPT y puertas compartidas con autoelevadores y pallets.
 - **En espera:** equipos limitados (si en alguna bodega se espera por transpaletas o carros), muros y pasillos (cuando haya planos reales), escenario de pico de varias semanas.

@@ -35,6 +35,8 @@ export interface InboundTruck {
   pkgsPerUld: number;
   volumeVarPct: number;     // variación ± del volumen
   timeVarMin: number;       // variación ± de la hora de llegada
+  /** Cajas por pallet: con autoelevadores, las cajas llegan en pallets (sin valor o 0 = se bajan caja por caja). */
+  boxesPerPallet?: number;
   /** % de las semanas en que llega (sin valor = 100): con menos, cada semana simulada se sortea si viene. */
   freqPct?: number;
 }
@@ -84,7 +86,7 @@ export interface Shift {
 }
 
 export const TIME_KEYS = [
-  'unloadBox', 'unloadUld', 'unloadLoose', 'openBox', 'emptyUld',
+  'unloadBox', 'unloadUld', 'unloadLoose', 'unloadPallet', 'openBox', 'emptyUld',
   'sort', 'sortPtl', 'induct', 'swap', 'relabel', 'reverify', 'missortFix', 'container', 'branchSort', 'search', 'load', 'handover',
   'dv1', 'custAttend', 'rt1', 'rt2Load',
 ] as const;
@@ -99,6 +101,14 @@ export interface Capacity {
   truckM3: number;
   truckKg: number;
   stations: { sort: number; reverify: number; branch: number };
+  /** Puertas de camión, para entrar y para salir (0 = sin límite). Cada puerta libre va al camión con menos tiempo hasta su CPT. */
+  doors?: number;
+  /** Autoelevadores (0 = no hay: las cajas se bajan a mano). Bajan los pallets al stage in y los llevan a la desconsolidación. */
+  forklifts?: number;
+  /** Minutos que el camión de salida ocupa la puerta: carga lo que hay y se va (con puertas limitadas). */
+  outDoorMin?: number;
+  /** Paquetes por camión de entrada: un arribo más grande llega en varios camiones, cada uno con su puerta (0 = un camión por arribo). */
+  inTruckPkgs?: number;
 }
 
 /** Ventana de retiro: todos los carteros pasan uno tras otro desde `first`. */
@@ -156,7 +166,7 @@ export interface Zone { kind: ZoneKind; ref: string; x: number; y: number; w: nu
 export interface Fixture { kind: 'office' | 'column'; x: number; y: number; w: number; h: number }
 export interface Layout { widthM: number; heightM: number; zones: Zone[]; fixtures?: Fixture[] }
 
-export type TravelMode = 'walk' | 'cart' | 'jack';
+export type TravelMode = 'walk' | 'cart' | 'jack' | 'forklift';
 /** Tramos con medio de transporte elegible (el sorting es siempre a pie y los ULD van siempre en transpaleta). */
 export const LEGS = ['unload', 'feed', 'baskets', 'containers', 'load', 'hospital'] as const;
 export type Leg = typeof LEGS[number];

@@ -50,6 +50,8 @@ export interface SimResult {
   /** customs: faltantes de aduana; missortFixed/missortUndetected: errores de sorting; postman*: faltantes en LM-1 (encontrados o siniestros). */
   discrepancies: { customs: number; missortFixed: number; missortUndetected: number; postman: number; postmanFound: number; losses: number };
   sorter: { inducted: number; nonConveyable: number; sharedChute: number; noRead: number; peakPerHour: number } | null;
+  /** Puertas y autoelevadores en la semana (con puertas limitadas o autoelevadores): % ocupados, minutos de espera en playa por camión y salidas tarde. */
+  docks: { doors: number; forklifts: number; doorBusyPct: number; forkBusyPct: number; inWait: { mean: number; max: number }; outWait: { mean: number; max: number }; outLate: number } | null;
   events: Record<string, number>;
   hourly: { sorted: number[]; rc0: number[] };
   samples: Sample[];
@@ -75,7 +77,10 @@ interface Job { pk: number; base: () => number; tr?: number; m?: number; cust?: 
 interface Worker { shift: number; home: ProcessKey; proc: ProcessKey; state: 0 | 1 | 2 | 3 | 4; inWin: boolean; brk: boolean; ot: boolean; otStart: number; otEnd: number; prod: number; otMin: number; busyW1: number; changes: number; changeMin: number; idleSince: number }
 /** q: tareas que necesitan estación; free: tareas sin estación (p. ej. sorting manual al lado del sorter). */
 interface Pool { key: ProcessKey; q: Deque<Job>; free: Deque<Job>; qPk: number; idle: Worker[]; stations: number; stBusy: number; busy: number; duty: number; incoming: number; busyW1: number; jobs: number; waitSum: number; maxQPk: number }
-interface OutTruck { gi: number; day: number; arr: number; sched: number; state: 'here' | 'closing' | 'gone'; m3: number; kg: number; units: number; pkgs: number; inflight: number; jobs: Job[] }
+/** door: 0 sin puerta, 1 esperando puerta, 2 en la puerta (solo con puertas limitadas); dock: ya puede pedir puerta (outDoorMin antes del corte). */
+interface OutTruck { gi: number; day: number; arr: number; sched: number; state: 'here' | 'closing' | 'gone'; m3: number; kg: number; units: number; pkgs: number; inflight: number; jobs: Job[]; door: 0 | 1 | 2; dock: boolean }
+/** Puertas o autoelevadores: `n` a la vez (0 = sin límite); quien espera entra por prioridad (menor `key` primero). */
+interface Res { n: number; busy: number; q: { key: number; t: number; go: (wait: number) => void }[]; busyMin: number; last: number }
 
 /** Multiskill: a qué proceso va una persona que quedó libre. */
 /** `low`: procesos de baja prioridad (retornos): se hacen solo si nadie más necesita ayuda. */
@@ -116,6 +121,23 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
 
   const heap = new EventHeap();
   const at = (t: number, fn: () => void, sample = false): void => heap.push(Math.max(t, now), fn, sample);
+
+  /* puertas de camión y autoelevadores: equipo, no personal (los autoelevadores vienen con su conductor) */
+  const mkRes = (n: number): Res => ({ n, busy: 0, q: [], busyMin: 0, last: 0 });
+  const use = (r: Res, d: number): void => { if (r.last < WEEK) r.busyMin += r.busy * (Math.min(now, WEEK) - r.last); r.last = now; r.busy += d; };
+  const resTake = (r: Res, key: number, go: (wait: number) => void): void => { if (!r.n || r.busy < r.n) { use(r, 1); go(0); } else r.q.push({ key, t: now, go }); };
+  const resFree = (r: Res): void => {
+    use(r, -1);
+    if (!r.q.length) return;
+    let i = 0;
+    r.q.forEach((x, k) => { if (x.key < r.q[i].key) i = k; });
+    const x = r.q.splice(i, 1)[0];
+    use(r, 1); x.go(now - x.t);
+  };
+  const DOORS = (cap.doors ?? 0) > 0, doors = mkRes(cap.doors ?? 0), forks = mkRes(cap.forklifts ?? 0);
+  const dockWait = { in: [] as number[], out: [] as number[] };
+  /** Tarea del autoelevador: espera uno libre (en orden de pedido), lo usa `dur` minutos y sigue con `then`. */
+  const forklift = (dur: number, then: () => void): void => resTake(forks, now, () => at(now + dur, () => { resFree(forks); then(); }));
 
   /* ------------------------- recursos ------------------------- */
   const pools = {} as Record<ProcessKey, Pool>;
@@ -312,7 +334,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     return { ti, g, s, r: G[g].dest === 'branch' ? Math.floor(rnd() * R) : -1, vol: (pr.lengthCm * pr.widthCm * pr.heightCm / 1000) * f * f * f, kg, wi2: -1, bi: -1, nc, relabeled: false, bad: false, done: false, res: false, rc: false, out: false };
   };
 
-  interface InTruck { ti: number; name: string; day: number; arr: number; ulds: Pkg[][]; boxes: Pkg[][]; loose: Pkg[]; total: number; sorted: number; looseDone: number; unloadLeft: number; unloadEnd: number | null; sortEnd: number | null; closed: boolean }
+  interface InTruck { ti: number; name: string; day: number; arr: number; ulds: Pkg[][]; boxes: Pkg[][]; pallets: Pkg[][][] | null; loose: Pkg[]; total: number; sorted: number; looseDone: number; unloadLeft: number; unloadEnd: number | null; sortEnd: number | null; closed: boolean }
   const trucks: InTruck[] = [];
   const groupTot = G.map(() => 0), routeTot = new Array(R).fill(0), allPk: Pkg[] = [];
   let totPk = 0, totBoxes = 0, totUld = 0, totLoose = 0, totKg = 0, totL = 0;
@@ -330,7 +352,9 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
       const mk = (k: number): Pkg[] => { const a: Pkg[] = []; for (let i = 0; i < k; i++) { const p = makePkg(ti); a.push(p); allPk.push(p); groupTot[p.g]++; if (p.r >= 0) routeTot[p.r]++; totKg += p.kg; totL += p.vol; } return a; };
       const chunk = (arr2: Pkg[], size: number): Pkg[][] => { const out: Pkg[][] = []; for (let i = 0; i < arr2.length; i += size) out.push(arr2.slice(i, i + size)); return out; };
       const ulds = chunk(mk(nU), def.pkgsPerUld), boxes = chunk(mk(nB), def.pkgsPerBox), loose = mk(nL);
-      trucks.push({ ti, name: def.name, day: d, arr, ulds, boxes, loose, total: n, sorted: 0, looseDone: 0, unloadLeft: ulds.length + boxes.length + loose.length, unloadEnd: null, sortEnd: null, closed: false });
+      // con autoelevadores, las cajas llegan en pallets
+      const bpp = (cap.forklifts ?? 0) > 0 ? def.boxesPerPallet ?? 0 : 0, pallets = bpp > 0 ? Array.from({ length: Math.ceil(boxes.length / bpp) }, (_, i) => boxes.slice(i * bpp, (i + 1) * bpp)) : null;
+      trucks.push({ ti, name: def.name, day: d, arr, ulds, boxes, pallets, loose, total: n, sorted: 0, looseDone: 0, unloadLeft: ulds.length + (pallets ?? boxes).length + loose.length, unloadEnd: null, sortEnd: null, closed: false });
       totPk += n; totBoxes += boxes.length; totUld += ulds.length; totLoose += nL;
     }
   });
@@ -386,23 +410,41 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     if (!tr.total) { tr.unloadEnd = now; tr.sortEnd = now; L('inD', { ti: tr.ti }); return; }
     const unloadDone = (): void => { if (--tr.unloadLeft === 0) { tr.unloadEnd = now; L('inD', { ti: tr.ti }); } };
     const toSort = (pk: Pkg[]): void => pk.forEach(p => { if (rnd() * 100 < DIS.customsPct) { disc.customs++; p.done = true; finish(); resolve(p); } else submitSort(p); });
-    tr.ulds.forEach(u => submit('unload', { pk: u.length, base: () => T('unloadUld'), ...mv(D.unloadDecon, 'jack'), done: () => {
-      u.forEach(p => (p.wi2 = now)); EV['WI-2'] += u.length; L('unl', { k: 'u' }); unloadDone();
+    // cada unidad que se baja es una tarea; `fin` avisa a su camión cuando terminó (con puertas limitadas, para liberar la puerta)
+    const tasks: ((fin: () => void) => void)[] = [];
+    tr.ulds.forEach(u => tasks.push(fin => submit('unload', { pk: u.length, base: () => T('unloadUld'), ...mv(D.unloadDecon, 'jack'), done: () => {
+      u.forEach(p => (p.wi2 = now)); EV['WI-2'] += u.length; L('unl', { k: 'u' }); unloadDone(); fin();
       submit('decon', { pk: u.length, base: () => T('emptyUld'), ...mv(D.deconSort, TV.modes.feed, u.length / cap.containerPkgs), start: () => L('decS', { k: 'u' }), done: () => { L('decE', { k: 'u', n: u.length }); toSort(u); } });
-    } }));
+    } })));
+    const openBox = (b: Pkg[], extra = 1): void => submit('decon', { pk: b.length, base: () => T('openBox') * extra, ...mv(D.deconSort, TV.modes.feed, b.length / cap.containerPkgs), start: () => L('decS', { k: 'b' }), done: () => { L('decE', { k: 'b', n: b.length }); toSort(b); } });
+    // pallets: el autoelevador los baja al stage in (la zona de descarga) y los lleva a la desconsolidación; desarmarlo suma un 10 % a abrir sus cajas
+    if (tr.pallets) tr.pallets.forEach(pl => tasks.push(fin => forklift(T('unloadPallet'), () => {
+      pl.forEach(b => { b.forEach(p => (p.wi2 = now)); EV['WI-2'] += b.length; L('unl', { k: 'b' }); });
+      unloadDone(); fin();
+      forklift(mv(D.unloadDecon, 'forklift').tr, () => pl.forEach(b => openBox(b, 1.1)));
+    })));
     // en cada viaje van las cajas que entran en un contenedor
-    tr.boxes.forEach(b => submit('unload', { pk: b.length, base: () => T('unloadBox'), ...mv(D.unloadDecon, TV.modes.unload, 1 / Math.max(1, Math.floor(cap.containerPkgs / b.length))), done: () => {
-      b.forEach(p => (p.wi2 = now)); EV['WI-2'] += b.length; L('unl', { k: 'b' }); unloadDone();
-      submit('decon', { pk: b.length, base: () => T('openBox'), ...mv(D.deconSort, TV.modes.feed, b.length / cap.containerPkgs), start: () => L('decS', { k: 'b' }), done: () => { L('decE', { k: 'b', n: b.length }); toSort(b); } });
-    } }));
-    tr.loose.forEach(() => submit('unload', { pk: 1, base: () => T('unloadLoose'), ...mv(D.looseSort, TV.modes.unload, 1 / cap.containerPkgs), done: () => {
-      L('unl', { k: 'l' }); unloadDone();
+    else tr.boxes.forEach(b => tasks.push(fin => submit('unload', { pk: b.length, base: () => T('unloadBox'), ...mv(D.unloadDecon, TV.modes.unload, 1 / Math.max(1, Math.floor(cap.containerPkgs / b.length))), done: () => {
+      b.forEach(p => (p.wi2 = now)); EV['WI-2'] += b.length; L('unl', { k: 'b' }); unloadDone(); fin(); openBox(b);
+    } })));
+    tr.loose.forEach(() => tasks.push(fin => submit('unload', { pk: 1, base: () => T('unloadLoose'), ...mv(D.looseSort, TV.modes.unload, 1 / cap.containerPkgs), done: () => {
+      L('unl', { k: 'l' }); unloadDone(); fin();
       if (++tr.looseDone === tr.loose.length) {
         // Los sueltos reciben WI-2 al terminar la descarga del camión
         tr.loose.forEach(q => (q.wi2 = now)); EV['WI-2'] += tr.loose.length;
         L('lrel', { n: tr.loose.length }); toSort(tr.loose);
       }
-    } }));
+    } })));
+    if (!DOORS) { tasks.forEach(f => f(() => {})); return; }
+    // con puertas limitadas el arribo llega en uno o más camiones (de hasta inTruckPkgs paquetes), y cada uno espera su puerta;
+    // su prioridad es el CPT más próximo de lo que trae
+    let key = Infinity;
+    new Set([...tr.ulds.flat(), ...tr.boxes.flat(), ...tr.loose].map(p => p.g)).forEach(g => { const c = cptStage[g].find(x => x >= tr.arr + W.cptLeadMin); if (c != null && c < key) key = c; });
+    const k = cap.inTruckPkgs ? Math.max(1, Math.ceil(tr.total / cap.inTruckPkgs)) : 1;
+    for (let c = 0; c < k; c++) {
+      const part = tasks.filter((_, x) => x % k === c);
+      if (part.length) resTake(doors, key, wait => { if (tr.arr < WEEK) dockWait.in.push(wait); let left = part.length; part.forEach(f => f(() => { if (--left === 0) resFree(doors); })); });
+    }
   }));
 
   /* paso 3: sorting (manual con PDA, Pick to Light o sorter) → hospital o canasto */
@@ -590,21 +632,25 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
       for (let d = 0; d < 14; d++) {
         if (!o.days[d % 7]) continue;
         const arr = d * DAY + hm(o.arrival)!;
-        const tk: OutTruck = { gi, day: d, arr, sched: arr + W.outboundLoadWindowMin, state: 'here', m3: 0, kg: 0, units: 0, pkgs: 0, inflight: 0, jobs: [] };
+        const tk: OutTruck = { gi, day: d, arr, sched: arr + W.outboundLoadWindowMin, state: 'here', m3: 0, kg: 0, units: 0, pkgs: 0, inflight: 0, jobs: [], door: 0, dock: false };
         at(arr, () => { present[gi].push(tk); L('otA', { g: gi }); tryLoad(gi); branchReturn(gi); });
-        at(tk.sched, () => {
-          tk.state = 'closing';
-          // lo que no empezó a cargarse vuelve a Stage out para el próximo camión y sale de la cola: si quedara, parecería trabajo pendiente
-          for (let i = tk.jobs.length - 1; i >= 0; i--) {
-            const j = tk.jobs[i] as Job & { unit: Unit };
-            if (!j.started && !j.cancelled) { j.cancelled = true; stage[gi].unshift(j.unit); tk.m3 -= j.unit.m3; tk.kg -= j.unit.kg; tk.units--; }
-          }
-          { const P = pools.load, keep = [...P.q].filter(j => !j.cancelled); P.q = new Deque<Job>(); keep.forEach(j => P.q.push(j)); }
-          if (tk.inflight === 0) depart(tk);
-        });
+        // con puertas limitadas, la carga se prepara desde que llega (como sin puertas) pero el camión atraca outDoorMin antes del corte;
+        // el que espera puerta o está en ella sigue cargando y se va al terminar su tiempo en la puerta, aunque pase el corte
+        if (DOORS) at(Math.max(arr, tk.sched - (cap.outDoorMin ?? 20)), () => { tk.dock = true; dock(tk); });
+        at(tk.sched, () => { if (!tk.door) close(tk); });
       }
     });
   });
+  function close(tk: OutTruck): void {
+    tk.state = 'closing';
+    // lo que no empezó a cargarse vuelve a Stage out para el próximo camión y sale de la cola: si quedara, parecería trabajo pendiente
+    for (let i = tk.jobs.length - 1; i >= 0; i--) {
+      const j = tk.jobs[i] as Job & { unit: Unit };
+      if (!j.started && !j.cancelled) { j.cancelled = true; stage[tk.gi].unshift(j.unit); tk.m3 -= j.unit.m3; tk.kg -= j.unit.kg; tk.units--; }
+    }
+    { const P = pools.load, keep = [...P.q].filter(j => !j.cancelled); P.q = new Deque<Job>(); keep.forEach(j => P.q.push(j)); }
+    if (tk.inflight === 0) depart(tk);
+  }
   function tryLoad(gi: number): void {
     const tk = present[gi].find(t => t.state === 'here');
     if (!tk) return;
@@ -620,15 +666,23 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
         done: () => {
           tk.inflight--; tk.pkgs += u.pk.length;
           stageUnits[gi]--; stagePk[gi] -= u.pk.length;
-          u.pk.forEach(p => { setRc0(p, tk.sched); finish(); });
+          u.pk.forEach(p => { setRc0(p, DOORS ? Math.max(tk.sched, now) : tk.sched); finish(); }); // con puertas, cargar después del corte es tarde
           L('ld', { g: gi, n: u.pk.length });
           if (tk.state === 'closing' && tk.inflight === 0) depart(tk);
         } };
       tk.jobs.push(job);
       submit('load', job);
     }
+    if (DOORS) dock(tk);
+  }
+  /** Con puertas limitadas: el camión con carga pide puerta al llegar su hora de atraque (prioridad: su corte) y la ocupa outDoorMin. */
+  function dock(tk: OutTruck): void {
+    if (!tk.dock || tk.door || !tk.units) return;
+    tk.door = 1;
+    resTake(doors, tk.sched, wait => { if (tk.arr < WEEK) dockWait.out.push(wait); tk.door = 2; at(now + (cap.outDoorMin ?? 20), () => close(tk)); });
   }
   function depart(tk: OutTruck): void {
+    if (tk.door === 2) resFree(doors);
     tk.state = 'gone';
     present[tk.gi] = present[tk.gi].filter(t => t !== tk);
     L('otD', { g: tk.gi });
@@ -802,6 +856,12 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     inbound: trucks.map(t => ({ name: t.name, day: t.day, arrival: t.arr, pkgs: t.total, boxes: t.boxes.length, ulds: t.ulds.length, loose: t.loose.length, unloadEnd: t.unloadEnd, sortEnd: t.sortEnd })),
     time: stats(times), cpt: cptStat(all), exit: { time: stats(exitT), cptPct: exitC.n ? exitC.on / exitC.n : NaN }, hospital: hosp, discrepancies: disc,
     sorter: ST === 'sorter' ? { ...sorterSt, peakPerHour: Math.max(0, ...hourly.inducted) } : null,
+    docks: DOORS || forks.n ? (() => {
+      use(doors, 0); use(forks, 0); // cierra la cuenta de minutos ocupados de la semana
+      const w = (l: number[]) => ({ mean: l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0, max: l.length ? Math.max(...l) : 0 });
+      return { doors: doors.n, forklifts: forks.n, doorBusyPct: doors.n ? doors.busyMin / (doors.n * WEEK) : 0, forkBusyPct: forks.n ? forks.busyMin / (forks.n * WEEK) : 0,
+        inWait: w(dockWait.in), outWait: w(dockWait.out), outLate: outStats.filter(o => o.day < 7 && o.late > 0).length };
+    })() : null,
     events: EV, hourly: { sorted: hourly.sorted, rc0: hourly.rc0 }, samples: samplesOut, warnings, log,
     routeTotals: routeTot,
     travel: { km: travel.m / 1000, hours: travel.min / 60 },
