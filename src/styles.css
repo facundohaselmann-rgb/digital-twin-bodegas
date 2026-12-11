@@ -307,6 +307,7 @@ td input[type=time]{padding:3px 4px;width:auto}
 .calcol{flex:1;min-width:0}
 .calhd{text-align:center;font-size:11.5px;font-weight:600;color:var(--text-2);height:20px}
 .calbody{position:relative;background:var(--surface-2);border:1px solid var(--line-2);border-radius:6px;background-image:linear-gradient(var(--line-2) 1px,transparent 1px);background-size:100% 25%}
+.calblk.occ{background:var(--surface);color:var(--text);border:1.5px dashed var(--shady)}
 .calblk{position:absolute;left:3px;right:3px;transform:translateY(-50%);background:var(--shady);color:#fff;font-size:10.5px;font-weight:600;border-radius:4px;padding:1px 3px;text-align:center;overflow:hidden;white-space:nowrap}
 .calft{text-align:center;font-size:11px;color:var(--text-2);margin-top:4px}
 .shifts{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:12px}

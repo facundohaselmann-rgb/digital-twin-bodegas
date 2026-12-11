@@ -319,6 +319,8 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   W.inbound.forEach(def => {
     for (let d = 0; d < 7; d++) {
       if (!def.days[d]) continue;
+      // un arribo ocasional se sortea cada semana (sin sorteo si llega siempre, para no cambiar las corridas de antes)
+      if ((def.freqPct ?? 100) < 100 && rnd() * 100 >= def.freqPct!) continue;
       const vf = 1 + (rnd() * 2 - 1) * def.volumeVarPct / 100;
       const n = Math.max(0, Math.round(def.packages * vf * VOL));
       const arr = Math.max(0, d * DAY + hm(def.arrival)! + (rnd() * 2 - 1) * def.timeVarMin);

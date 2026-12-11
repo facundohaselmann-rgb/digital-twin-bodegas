@@ -101,7 +101,7 @@ export interface CountryData {
   operacion: CountryOperation;
   fuente: string;
   packageProfile: PackageProfile;
-  inbound: { name: string; days: boolean[]; arrival: string; packages: number; volumeVarPct: number; timeVarMin: number }[];
+  inbound: { name: string; days: boolean[]; arrival: string; packages: number; volumeVarPct: number; timeVarMin: number; freqPct?: number }[];
   mix: LoadMix; pkgsPerBox: number;
   groups: { name: string; sharePct: number; dest: Destination; reverify: boolean; services: { name: string; weight: number }[];
     outbound: { days: boolean[]; arrival: string }[]; profile: PackageProfile | null }[];
@@ -131,7 +131,7 @@ export function countryFrom(d: CountryData): Warehouse {
     seed: 1,
     packageProfile: { ...d.packageProfile },
     inbound: d.inbound.map(i => ({ id: uid('i'), name: i.name, days: days(i.days), arrival: i.arrival, packages: i.packages, mix: { ...d.mix },
-      pkgsPerBox: d.pkgsPerBox, pkgsPerUld: 150, volumeVarPct: i.volumeVarPct, timeVarMin: i.timeVarMin })),
+      pkgsPerBox: d.pkgsPerBox, pkgsPerUld: 150, volumeVarPct: i.volumeVarPct, timeVarMin: i.timeVarMin, freqPct: i.freqPct ?? 100 })),
     groups: d.groups.map(g => ({ id: uid('g'), name: g.name, confirmed: true, sharePct: g.sharePct, reverify: g.reverify, dest: g.dest,
       services: g.services.map(v => ({ id: uid('s'), name: v.name, confirmed: true, weight: v.weight })),
       outbound: g.outbound.map(o => ({ id: uid('o'), days: days(o.days), arrival: o.arrival })), profile: g.profile ? { ...g.profile } : null })),

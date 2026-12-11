@@ -60,6 +60,7 @@ export function normalize(w: Warehouse): Warning[] {
     t.pkgsPerUld = int(t.pkgsPerUld, 150, 1, 100000);
     t.volumeVarPct = num(t.volumeVarPct, 0, 0, 90);
     t.timeVarMin = num(t.timeVarMin, 0, 0, 600);
+    t.freqPct = num(t.freqPct, 100, 0, 100);
   });
   if (!w.inbound.some(t => t.packages > 0 && t.days.some(Boolean))) W.push({ key: 'w.noInbound' });
 

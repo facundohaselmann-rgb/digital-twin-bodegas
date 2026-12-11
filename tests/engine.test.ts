@@ -9,6 +9,20 @@ import { WEEK } from '../src/model/time';
 
 const base = () => { const w = referenceWarehouse(); normalize(w); return w; };
 
+describe('arribos ocasionales', () => {
+  it('un camión con frecuencia 0 nunca llega; con 50, llega en parte de las semanas simuladas; con 100, como antes', () => {
+    const w = base(), n = (ws: typeof w, seed: number) => simulate(ws, { seed, log: false }).inbound.length;
+    const all = n(w, 1);
+    const w0 = structuredClone(w); w0.inbound[0].freqPct = 0;
+    expect(n(w0, 1)).toBe(all - w.inbound[0].days.filter(Boolean).length);
+    const w5 = structuredClone(w); w5.inbound[0].freqPct = 50;
+    const runs = [1, 2, 3, 4, 5, 6, 7, 8].map(s => n(w5, s));
+    expect(Math.min(...runs)).toBeLessThan(all);
+    expect(Math.max(...runs)).toBeGreaterThan(all - w.inbound[0].days.filter(Boolean).length);
+    expect(simulate(w, { seed: 1, log: false }).totals.pkgs).toBe(simulate(structuredClone(w), { seed: 1, log: false }).totals.pkgs);
+  });
+});
+
 describe('core', () => {
   it('Deque mantiene orden FIFO y crece', () => {
     const d = new Deque<number>(2);

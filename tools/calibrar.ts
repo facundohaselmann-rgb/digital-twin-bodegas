@@ -1,13 +1,15 @@
 /* Calibración de una bodega real con las exportaciones de Tracking.
-   Uso: npm run calibrar -- <país.json> <eventos.csv> [<actividad.csv>]
+   Uso: npm run calibrar -- <país.json> <eventos.csv> [<actividad.csv>] [--arribos <wi3.csv>]
    El archivo del país (tools/paises/*.json) dice qué semanas calibran y validan, cómo se arman los grupos,
    cuándo pasan los carteros y la operación (sorting, estaciones y turno con su dotación).
    1. Arma llegadas, grupos, salidas y perfil con las semanas de calibración y los guarda en el archivo de datos del país.
       Con la actividad de usuarios (al segundo) suma el tiempo real del WI-3 por paquete y los paquetes por contenedor.
+      Con `llegadas` en el archivo del país y --arribos (los WI-3 de varias semanas: paquete, fecha_hora_wi3, awb), las llegadas son arribos
+      por camión: los AWB que se escanean juntos, con su frecuencia en las semanas (sin los días excluidos).
    2. Simula esa bodega y compara con lo real en las semanas de calibración y en la de validación.
    Los CSV no se guardan en el repositorio: solo los números agregados. */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { awbArrivals, boxMix, departures, departureSlots, groupData, groupMatcher, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type GroupRule, type Pack, type RealKpis } from '../src/calib/tracking';
+import { arriboProgram, arribos, awbArrivals, boxMix, departures, departureSlots, groupData, groupMatcher, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type GroupRule, type InboundSlot, type Pack, type RealKpis } from '../src/calib/tracking';
 import { containerSize, parseActivity, scanTimes } from '../src/calib/activity';
 import { countryFrom, pachecoFrom, type CountryData, type CountryOperation } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
@@ -21,9 +23,13 @@ interface CountryConfig {
   pais: string; modelo?: 'pacheco'; salida: string; calibracion: [string, string]; validacion: [string, string];
   llegadaAntesDelPrimerEscaneoMin: number; minPaquetesPorSalida: number; minPaquetesPorServicio: number; ventanaDeCargaMin: number;
   grupos: GroupRule[]; carteros?: { grupo: string; retiro: string; dias: boolean[] }; operacion: CountryOperation;
+  /** Arribos por camión (con --arribos): semanas de WI-3 que arman el programa, días que no cuentan, margen antes del arranque del escaneo,
+      separación mínima entre dos arribos y paquetes mínimos de un arribo. */
+  llegadas?: { semanas: [string, string]; excluirDias: string[]; margenMin: number; separacionMin: number; minPaquetes: number };
 }
-const [CFG, FILE, ACT] = process.argv.slice(2);
-if (!CFG || !FILE) throw new Error('uso: npm run calibrar -- <país.json> <eventos.csv> [<actividad.csv>]');
+const args = process.argv.slice(2), at = args.indexOf('--arribos'), W3 = at >= 0 ? args.splice(at, 2)[1] : undefined;
+const [CFG, FILE, ACT] = args;
+if (!CFG || !FILE) throw new Error('uso: npm run calibrar -- <país.json> <eventos.csv> [<actividad.csv>] [--arribos <wi3.csv>]');
 const P = JSON.parse(readFileSync(CFG, 'utf8')) as CountryConfig;
 const day = (s: string) => parseTime(`${s} 00:00`);
 const CAL = P.calibracion.map(day), VAL = P.validacion.map(day), WEEKS = Math.round((CAL[1] - CAL[0]) / (7 * 1440)), RUNS = 10;
@@ -34,7 +40,10 @@ const groupOf = groupMatcher(P.grupos), BRANCH = P.carteros?.grupo;
 const all = packages(parseTracking(readFileSync(FILE, 'utf8')));
 const inP = ([a, b]: number[]) => (p: Pack) => p.w3 >= a && p.w3 < b;
 const cal = all.filter(inP(CAL)), val = all.filter(inP(VAL));
-const arr = awbArrivals(all, PRE_MIN), deps = departures(all, groupOf, MIN_DEP);
+const LL = P.llegadas;
+if (LL && !W3) throw new Error('el país arma sus llegadas por arribo: falta --arribos <wi3.csv>');
+// llegada de cada AWB: la de su arribo (con `llegadas`) o su primer escaneo menos el margen
+const arr = LL ? new Map(arribos(all, LL).flatMap(a => a.awbs.map(x => [x, a.t] as const))) : awbArrivals(all, PRE_MIN), deps = departures(all, groupOf, MIN_DEP);
 /* grupo de carteros: la salida real de cada paquete es el primer retiro después de su RC-0 */
 const PICKUP = hm(P.carteros?.retiro ?? '') ?? 0;
 const pickups = BRANCH ? Array.from({ length: Math.ceil((VAL[1] - CAL[0]) / 1440) + 3 }, (_, i) => CAL[0] + i * 1440).filter(t => P.carteros!.dias[weekday(t)]).map(t => t + PICKUP) : [];
@@ -52,13 +61,22 @@ const valLabel = (() => { const d = new Date(VAL[0] * 60000); return `${d.getUTC
 const groups = groupData(cal, groupOf, MIN_SVC), mix = boxMix(cal);
 groups[0].sharePct = Math.round((100 - groups.slice(1).reduce((a, g) => a + g.sharePct, 0)) * 10) / 10; // que sumen 100 exacto (si no, al abrir el archivo se normalizan)
 const slots = (g: string) => departureSlots((deps.get(g) ?? []).filter(t => t >= CAL[0] && t < CAL[1]), CAL[0], WEEKS);
-const inbound = (ps: Pack[], from: number, weeks: number) => inboundProgram(ps, arr, from, weeks).map(s => ({ name: s.name, days: [0, 1, 2, 3, 4, 5, 6].map(d => d === s.day), arrival: fmtHM(s.arrival), packages: s.packages, volumeVarPct: s.volumeVarPct, timeVarMin: s.timeVarMin }));
+const slot = (s: InboundSlot) => ({ name: s.name, days: [0, 1, 2, 3, 4, 5, 6].map(d => d === s.day), arrival: fmtHM(s.arrival), packages: s.packages, volumeVarPct: s.volumeVarPct, timeVarMin: s.timeVarMin,
+  ...(s.freqPct != null && s.freqPct < 100 ? { freqPct: s.freqPct } : {}) });
+/* con `llegadas`: programa de arribos de las semanas de WI-3 (sin los días excluidos); la validación usa los arribos reales de su semana */
+const W3R = LL ? LL.semanas.map(day) : [], EXCL = new Set((LL?.excluirDias ?? []).map(s => Math.floor(day(s) / 1440)));
+const w3 = W3 ? packages(parseTracking(readFileSync(W3, 'utf8'))) : [];
+const seenDays = [0, 1, 2, 3, 4, 5, 6].map(d => LL ? Array.from({ length: (W3R[1] - W3R[0]) / 1440 }, (_, i) => Math.floor(W3R[0] / 1440) + i).filter(x => !EXCL.has(x) && weekday(x * 1440) === d).length : 0);
+const inCal = (LL ? arriboProgram(arribos(w3, LL).filter(a => a.t >= W3R[0] && a.t < W3R[1] && !EXCL.has(Math.floor(a.t / 1440))), seenDays, LL.separacionMin, LL.minPaquetes)
+  : inboundProgram(cal, arr, CAL[0], WEEKS)).map(slot);
+const inVal = (LL ? arriboProgram(arribos(all, LL).filter(a => a.t >= VAL[0] && a.t < VAL[1]), [1, 1, 1, 1, 1, 1, 1], LL.separacionMin, LL.minPaquetes)
+  : inboundProgram(val, arr, VAL[0], 1)).map(slot);
 const data: CountryData = {
   pais: P.pais,
   operacion: P.operacion,
-  fuente: `Eventos de Tracking de ${P.pais}, semanas del ${weeksLabel} (${cal.length} paquetes)`,
+  fuente: `Eventos de Tracking de ${P.pais}, semanas del ${weeksLabel} (${cal.length} paquetes)` + (LL ? `; arribos con los WI-3 del ${LL.semanas[0]} al ${new Date(W3R[1] * 60000 - 864e5).toLocaleDateString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} (${w3.length} paquetes)` : ''),
   packageProfile: groupData(cal, () => 'todos', 0)[0].profile!,
-  inbound: inbound(cal, CAL[0], WEEKS),
+  inbound: inCal,
   mix: { boxes: mix.boxesPct, uld: 0, loose: 100 - mix.boxesPct }, pkgsPerBox: mix.pkgsPerBox,
   groups: groups.map(g => ({ ...g, dest: g.name === BRANCH ? 'branch' : 'stageout', reverify: g.name !== BRANCH,
     outbound: g.name === BRANCH ? [] : slots(g.name).map(s => ({ days: s.days, arrival: fmtHM(s.time - LOAD_WINDOW) })) })),
@@ -86,7 +104,7 @@ function mat(d: CountryData): RealKpis & { util: number; otH: number } {
   }
   return { ...acc, rc0ByDay: acc.rc0ByDay.map(Math.round), pkgsPerWeek: Math.round(acc.pkgsPerWeek) };
 }
-const mc = mat(data), mv = mat({ ...data, inbound: inbound(val, VAL[0], 1) });
+const mc = mat(data), mv = mat({ ...data, inbound: inVal });
 const h = (m: number) => (m / 60).toFixed(1) + ' h', pc = (x: number) => (x * 100).toFixed(1) + ' %';
 const dif = (a: number, b: number) => { const d = (b - a) / a; return `${d >= 0 ? '+' : ''}${(d * 100).toFixed(0)} %${Math.abs(d) <= 0.1 ? ' ✓' : ''}`; };
 const row = (l: string, f: (x: number) => string, a: number, b: number, c: number, d: number) => `| ${l} | ${f(a)} | ${f(b)} | ${dif(a, b)} | ${f(c)} | ${f(d)} | ${dif(c, d)} |`;
