@@ -178,6 +178,18 @@ export function ResultsTab({ w, r, rep, cmp, onReport }: { w: Warehouse; r: SimR
         </div>
       )}
 
+      {r.docks && (
+        <div class="card mb"><h2>{t('res.docks')}</h2><div class="sub">{t('res.docksSub')}</div>
+          <div class="cards" style={{ marginBottom: 0 }}>
+            {r.docks.doors > 0 && <div class="stat"><div class="l">{t('res.doorBusy')}</div><div class="v">{pct(r.docks.doorBusyPct)}</div><div class="d">{t('res.nDoors', { n: r.docks.doors })}</div></div>}
+            {r.docks.doors > 0 && <div class="stat"><div class="l">{t('res.outWait')}</div><div class="v">{t('res.minMax', { n: nf(r.docks.outWait.max) })}</div><div class="d">{t('res.minMean', { n: nf(r.docks.outWait.mean, 1) })}</div></div>}
+            {r.docks.doors > 0 && <div class="stat"><div class="l">{t('res.inWait')}</div><div class="v">{t('res.minMax', { n: nf(r.docks.inWait.max) })}</div><div class="d">{t('res.minMean', { n: nf(r.docks.inWait.mean, 1) })}</div></div>}
+            {r.docks.doors > 0 && <div class="stat"><div class="l">{t('res.outLate')}</div><div class="v">{nf(r.docks.outLate)}</div></div>}
+            {r.docks.forklifts > 0 && <div class="stat"><div class="l">{t('res.forkBusy')}</div><div class="v">{pct(r.docks.forkBusyPct)}</div><div class="d">{t('res.nForks', { n: r.docks.forklifts })}</div></div>}
+          </div>
+        </div>
+      )}
+
       <div class="card mb"><h2>{t('res.backlog')}</h2><div class="sub">{t('res.backlogSub')}</div>
         <div class="tblwrap"><table>
           <thead><tr><th>{t('res.shift')}</th><th>{t('res.close')}</th><th class="n">{t('res.wUnload')}</th><th class="n">{t('res.wDecon')}</th><th class="n">{t('res.wSort')}</th><th class="n">{t('res.wHospital')}</th><th class="n">{t('res.wBaskets')}</th><th class="n">{t('res.wRv')}</th><th class="n">{t('res.wBr')}</th><th class="n">{t('res.wStage')}</th><th class="n">{t('total')}</th></tr></thead>

@@ -8,7 +8,7 @@ import { SECOND_KEYS } from '../../engine/simulate';
 import { DAY, fmtHM, hm } from '../../model/time';
 
 const PER: Record<TimeKey, string> = {
-  unloadBox: 'per.box', unloadUld: 'per.uld', unloadLoose: 'per.pkg', openBox: 'per.box', emptyUld: 'per.uld', sort: 'per.pkg',
+  unloadBox: 'per.box', unloadUld: 'per.uld', unloadLoose: 'per.pkg', unloadPallet: 'per.pallet', openBox: 'per.box', emptyUld: 'per.uld', sort: 'per.pkg',
   sortPtl: 'per.pkg', induct: 'per.pkg', relabel: 'per.pkg', missortFix: 'per.pkg', search: 'per.pkg', swap: 'per.basket', reverify: 'per.pkg', container: 'per.container', branchSort: 'per.pkg', load: 'per.unit', handover: 'per.route',
   dv1: 'per.pkg', custAttend: 'per.customer', rt1: 'per.pkg', rt2Load: 'per.box',
 };
@@ -151,7 +151,7 @@ function InboundCard() {
         <table class="inb">
           <thead><tr>
             <th>{t('cfg.truckName')}</th><th>{t('cfg.days')}</th><th>{t('cfg.time')}</th><th>{t('cfg.packages')}</th>
-            <th>{t('cfg.mixBoxes')}</th><th>{t('cfg.mixUld')}</th><th>{t('cfg.mixLoose')}</th><th>{t('cfg.perBox')}</th><th>{t('cfg.perUld')}</th>
+            <th>{t('cfg.mixBoxes')}</th><th>{t('cfg.mixUld')}</th><th>{t('cfg.mixLoose')}</th><th>{t('cfg.perBox')}</th><th title={t('cfg.perPalletTip')}>{t('cfg.perPallet')}</th><th>{t('cfg.perUld')}</th>
             <th>{t('cfg.volVar')}</th><th>{t('cfg.timeVar')}</th><th title={t('cfg.freqTip')}>{t('cfg.freq')}</th><th></th>
           </tr></thead>
           <tbody>
@@ -165,6 +165,7 @@ function InboundCard() {
                 <td><Num path={`inbound.${i}.mix.uld`} min={0} max={100} width={58} /></td>
                 <td><Num path={`inbound.${i}.mix.loose`} min={0} max={100} width={58} /></td>
                 <td><Num path={`inbound.${i}.pkgsPerBox`} min={1} step={1} width={58} /></td>
+                <td><Num path={`inbound.${i}.boxesPerPallet`} min={0} step={1} width={58} /></td>
                 <td><Num path={`inbound.${i}.pkgsPerUld`} min={1} step={1} width={64} /></td>
                 <td><Num path={`inbound.${i}.volumeVarPct`} min={0} width={54} /></td>
                 <td><Num path={`inbound.${i}.timeVarMin`} min={0} width={54} /></td>
@@ -485,12 +486,19 @@ function CapacityCard() {
         <Field label={t('cfg.stRv')}><Num path="capacity.stations.reverify" min={1} step={1} /></Field>
         <Field label={t('cfg.stBr')}><Num path="capacity.stations.branch" min={1} step={1} /></Field>
       </div>
+      <div class="frow">
+        <Field label={t('cfg.doors')}><Num path="capacity.doors" min={0} step={1} /></Field>
+        <Field label={t('cfg.outDoorMin')}><Num path="capacity.outDoorMin" min={1} /></Field>
+        <Field label={t('cfg.inTruckPkgs')}><Num path="capacity.inTruckPkgs" min={0} step={1} /></Field>
+        <Field label={t('cfg.forklifts')}><Num path="capacity.forklifts" min={0} step={1} /></Field>
+      </div>
+      <div class="hint">{t('cfg.doorsHint')}</div>
     </div>
   );
 }
 
 function TravelCard() {
-  const modes: [string, string][] = [['walk', t('tm.walk')], ['cart', t('tm.cart')], ['jack', t('tm.jack')]];
+  const modes: [string, string][] = [['walk', t('tm.walk')], ['cart', t('tm.cart')], ['jack', t('tm.jack')], ['forklift', t('tm.forklift')]];
   return (
     <div class="card">
       <h2>{t('cfg.travel')}</h2>
@@ -499,6 +507,7 @@ function TravelCard() {
         <Field label={t('cfg.spWalk')}><Num path="travel.speeds.walk" min={0.05} step={0.1} /></Field>
         <Field label={t('cfg.spCart')}><Num path="travel.speeds.cart" min={0.05} step={0.1} /></Field>
         <Field label={t('cfg.spJack')}><Num path="travel.speeds.jack" min={0.05} step={0.1} /></Field>
+        <Field label={t('cfg.spForklift')}><Num path="travel.speeds.forklift" min={0.05} step={0.1} /></Field>
         <Field label={t('cfg.handle')}><Num path="travel.handleSec" min={0} step={5} /></Field>
       </div>
       <div class="frow">

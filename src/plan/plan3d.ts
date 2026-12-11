@@ -12,7 +12,7 @@ import { PROCESSES, type Layout, type ProcessKey, type Warehouse, type Zone, typ
 import { assignChutes, chuteSpan, REJECT_M } from '../model/chutes';
 import { feedLine, inductionAtEnd, stripBox, type P2 } from '../model/layout';
 import { nf, t } from '../i18n';
-import { doorKey, doorTruck, side, viewLayout, type Fx, type PlayState } from './plan';
+import { doorKey, doorTruck, palletized, side, viewLayout, type Fx, type PlayState } from './plan';
 
 const C = {
   ground: 0xdcdfe3, floor: 0xf6f6f7, grid: 0xe6e7e9, wall: 0xd5d8dc, frame: 0x272726, tape: 0xc9cbcf, lane: 0xd5d7da, cad: 0x9aa0a6,
@@ -724,7 +724,7 @@ export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, 
   const units = S.stU + S.stB;
   for (let i = 0; i < 24; i++) F.set('ib' + i, i < units ? 1 : 0, i < S.stU ? C.uld : C.tan);
   const tin = W.trucks.get('tk:in'); if (tin) tin.visible = S.inDoor > 0;
-  out.set('z:inbound', { title: t('plan.inbound'), sub: `${nf(S.stB)} ${t('plan.boxes')} · ${nf(S.stU)} ${t('plan.ulds')}` + (S.inDoor ? ' · ' + t('plan.trucksAtDoor', { n: S.inDoor }) : ''), badge: badge('unload') });
+  out.set('z:inbound', { title: palletized(w) ? t('plan.stageIn') : t('plan.inbound'), sub: `${nf(S.stB)} ${t('plan.boxes')} · ${nf(S.stU)} ${t('plan.ulds')}` + (S.inDoor ? ' · ' + t('plan.trucksAtDoor', { n: S.inDoor }) : ''), badge: badge('unload') });
   const open = S.openB + S.openU;
   F.keys('op').forEach((k, i) => F.set(k, i < open ? 1 : 0));
   out.set('z:decon', { title: t('plan.decon'), sub: t('plan.opening', { n: open }), badge: badge('decon') });

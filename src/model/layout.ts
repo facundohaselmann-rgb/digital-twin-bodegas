@@ -3,7 +3,7 @@ import type { Layout, PlanBackground, ProcessKey, Project, Travel, Warehouse, Zo
 
 /** Valores de catálogo (estándar de la industria, editables). */
 export const DEFAULT_TRAVEL: Travel = {
-  speeds: { walk: 1.2, cart: 1.0, jack: 0.8 },
+  speeds: { walk: 1.2, cart: 1.0, jack: 0.8, forklift: 2.0 },
   handleSec: 30,
   modes: { unload: 'cart', feed: 'cart', baskets: 'cart', containers: 'cart', load: 'cart', hospital: 'walk' },
 };
