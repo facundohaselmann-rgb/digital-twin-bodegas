@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { awbArrivals, boxMix, departures, departureSlots, groupData, groupMatcher, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type TrackRow } from '../src/calib/tracking';
+import { arriboProgram, arribos, awbArrivals, boxMix, departures, departureSlots, groupData, groupMatcher, inboundProgram, packages, parseTime, parseTracking, realKpis, weekday, type TrackRow } from '../src/calib/tracking';
 import { countryFrom, type CountryData } from '../src/model/defaults';
 import jamaica from '../src/model/jamaica.json';
 
@@ -55,6 +55,34 @@ describe('CSV de eventos de Tracking', () => {
     const late = realKpis(ps, a, deps, gOf, 2, 240, p => p.rc0! + 60); // salida real 1 h después del RC-0 (retiro del cartero)
     expect(late.timeMean).toBeCloseTo(8.2 * 60);
     expect(late.cptPct).toBe(0);
+  });
+});
+
+describe('arribos por camión (WI-3 de varias semanas)', () => {
+  // dos lunes: a las 10:00 llegan 2 AWB juntos (el segundo se empieza a escanear 1 h después) y a las 20:00 otro; un escaneo suelto adelantado a las 08:00;
+  // se escanean 2 paquetes por minuto
+  const line = (id: string, d: number, hm: string, awb: string) => `${id};${d}/11/2026 ${hm};${awb}`, mm = (i: number) => String(Math.floor(i / 2)).padStart(2, '0');
+  const rows: string[] = ['tracking_number;fecha_hora_wi3;awb'];
+  for (const [d, wk] of [[2, 'a'], [9, 'b']] as const) {
+    for (let i = 0; i < 30; i++) rows.push(line(`${wk}1-${i}`, d, `10:${mm(i)}`, `A1${wk}`), line(`${wk}2-${i}`, d, `11:${mm(i)}`, `A2${wk}`));
+    if (wk === 'a') for (let i = 0; i < 40; i++) rows.push(line(`${wk}3-${i}`, d, `20:${mm(i)}`, `A3${wk}`));
+  }
+  rows.push(line('suelto', 2, '08:00', 'A1a'));
+  const ps = packages(parseTracking(rows.join('\n')));
+  it('lee la exportación con solo el WI-3 (paquete, fecha_hora_wi3, awb)', () => {
+    expect(ps.length).toBe(161);
+    expect(ps.every(p => p.row.ev === 'WI-3')).toBe(true);
+  });
+  it('agrupa los AWB que se escanean juntos y toma el arranque del escaneo (no el escaneo suelto) menos el margen', () => {
+    const a = arribos(ps, { margenMin: 30, separacionMin: 180 });
+    expect(a.map(x => [x.t, x.n, x.awbs.length])).toEqual([
+      [parseTime('02/11/2026 09:30'), 61, 2], [parseTime('02/11/2026 19:30'), 40, 1], [parseTime('09/11/2026 09:30'), 60, 2]]);
+  });
+  it('programa semanal: hora típica, paquetes del día y en qué % de las semanas llega; los arribos chicos quedan fuera', () => {
+    const prog = arriboProgram(arribos(ps, { margenMin: 30, separacionMin: 180 }), [2, 2, 2, 2, 2, 2, 2], 180, 50);
+    expect(prog.map(p => [p.name, p.arrival, p.packages, p.freqPct])).toEqual([['Lun 1', 9 * 60 + 30, 61, 100]]); // el de 40 paquetes no llega al mínimo
+    const all = arriboProgram(arribos(ps, { margenMin: 30, separacionMin: 180 }), [2, 2, 2, 2, 2, 2, 2], 180, 0);
+    expect(all.map(p => [p.name, p.freqPct])).toEqual([['Lun 1', 100], ['Lun 2', 50]]); // el de las 20:00 llegó 1 de los 2 lunes
   });
 });
 

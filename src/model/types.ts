@@ -35,6 +35,8 @@ export interface InboundTruck {
   pkgsPerUld: number;
   volumeVarPct: number;     // variación ± del volumen
   timeVarMin: number;       // variación ± de la hora de llegada
+  /** % de las semanas en que llega (sin valor = 100): con menos, cada semana simulada se sortea si viene. */
+  freqPct?: number;
 }
 
 /** Camión de salida recurrente de un grupo de sorting. */

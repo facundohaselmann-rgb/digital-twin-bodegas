@@ -5,7 +5,7 @@ import { DAY, WEEK } from '../model/time';
 export interface TrackRow { pk: string; ev: string; t: number; provider: string; service: string; awb: string; cn35: string; kg: number; l: number; w: number; h: number }
 
 const ALIAS: Record<keyof TrackRow, string[]> = {
-  pk: ['tracking_number', 'package_id', 'paquete'], ev: ['evento', 'event'], t: ['fecha_hora', 'event_datetime'],
+  pk: ['tracking_number', 'package_id', 'paquete'], ev: ['evento', 'event'], t: ['fecha_hora', 'event_datetime', 'fecha_hora_wi3'],
   provider: ['provider', 'grupo'], service: ['provider_service', 'servicio'], awb: ['awb'], cn35: ['cn35'],
   kg: ['peso_kg'], l: ['largo_cm'], w: ['ancho_cm'], h: ['alto_cm'],
 };
@@ -35,7 +35,8 @@ export function parseTracking(text: string): TrackRow[] {
   const sep = lines[0].includes(';') ? ';' : ',';
   const head = lines[0].split(sep).map(h => h.trim().toLowerCase());
   const idx = Object.fromEntries(Object.entries(ALIAS).map(([k, a]) => [k, head.findIndex(h => a.includes(h))])) as Record<keyof TrackRow, number>;
-  if (idx.pk < 0 || idx.ev < 0 || idx.t < 0) throw new Error('faltan columnas: paquete, evento y fecha_hora');
+  const onlyWi3 = idx.ev < 0 && head.includes('fecha_hora_wi3'); // exportación con solo el WI-3 de cada paquete (paquete, fecha_hora_wi3, awb)
+  if (idx.pk < 0 || (idx.ev < 0 && !onlyWi3) || idx.t < 0) throw new Error('faltan columnas: paquete, evento y fecha_hora');
   const out: TrackRow[] = [];
   for (let i = 1; i < lines.length; i++) {
     // shortcut: sin comillas; alcanza para la exportación de Tracking, donde ningún campo trae el separador. Si aparecen comillas, usar un lector completo
@@ -43,7 +44,7 @@ export function parseTracking(text: string): TrackRow[] {
     const n = (k: keyof TrackRow): number => { const v = parseFloat(g(k).replace(',', '.')); return v > 0 ? v : NaN; };
     const t = parseTime(g('t'));
     if (!Number.isFinite(t) || !g('pk')) continue; // fila sin fecha o sin paquete: se ignora
-    out.push({ pk: g('pk'), ev: g('ev').toUpperCase(), t, provider: g('provider'), service: g('service'), awb: g('awb'), cn35: g('cn35'), kg: n('kg'), l: n('l'), w: n('w'), h: n('h') });
+    out.push({ pk: g('pk'), ev: onlyWi3 ? 'WI-3' : g('ev').toUpperCase(), t, provider: g('provider'), service: g('service'), awb: g('awb'), cn35: g('cn35'), kg: n('kg'), l: n('l'), w: n('w'), h: n('h') });
   }
   return out;
 }
@@ -100,7 +101,7 @@ export function departureSlots(deps: number[], from: number, weeks: number): Slo
   });
 }
 
-export interface InboundSlot { name: string; day: number; arrival: number; packages: number; volumeVarPct: number; timeVarMin: number }
+export interface InboundSlot { name: string; day: number; arrival: number; packages: number; volumeVarPct: number; timeVarMin: number; freqPct?: number }
 /** Programa semanal de llegadas: para cada día, el 1.º, 2.º… AWB típico (hora mediana, paquetes promedio de las semanas). */
 export function inboundProgram(ps: Pack[], arr: Map<string, number>, from: number, weeks: number): InboundSlot[] {
   const count = new Map<string, number>();
@@ -121,6 +122,40 @@ export function inboundProgram(ps: Pack[], arr: Map<string, number>, from: numbe
   // al redondear cuántos AWB llegan cada día se pierde volumen: se ajusta para que la semana sume lo real
   const k = ps.length / weeks / Math.max(1, slots.reduce((a, x) => a + x.packages, 0));
   return slots.map(x => ({ ...x, packages: Math.round(x.packages * k) }));
+}
+
+/** Arribos por camión: los AWB cuyo primer WI-3 cae a menos de `separacionMin` del anterior llegaron juntos. */
+export interface ArriboOpts { margenMin: number; separacionMin: number }
+export interface Arribo { t: number; n: number; awbs: string[] }
+/** La llegada es el arranque del escaneo (el primer minuto con 20 WI-3 en 15 min, para no tomar un escaneo suelto adelantado) menos `margenMin`. */
+export function arribos(ps: Pack[], o: ArriboOpts): Arribo[] {
+  const by = new Map<string, number[]>();
+  ps.forEach(p => { if (p.row.awb) (by.get(p.row.awb) ?? by.set(p.row.awb, []).get(p.row.awb)!).push(p.w3); });
+  const awbs = [...by].map(([awb, ts]) => ({ awb, ts, first: ts.reduce((a, b) => Math.min(a, b)) })).sort((a, b) => a.first - b.first);
+  const groups: (typeof awbs)[] = [];
+  awbs.forEach(a => { const g = groups[groups.length - 1]; if (g && a.first - g[g.length - 1].first <= o.separacionMin) g.push(a); else groups.push([a]); });
+  return groups.map(g => {
+    const ts = g.flatMap(a => a.ts).filter(t => t <= g[g.length - 1].first + o.separacionMin).sort((a, b) => a - b);
+    let start = g[0].first;
+    for (let i = 0, j = 0; i < ts.length; i++) { while (ts[j] < ts[i] - 15) j++; if (i - j + 1 >= 20) { start = ts[j]; break; } }
+    return { t: start - o.margenMin, n: g.reduce((a, x) => a + x.ts.length, 0), awbs: g.map(a => a.awb) };
+  });
+}
+/** Programa semanal con los arribos: por día de la semana, los de todas las semanas agrupados por hora (a más de `sep` min, otro arribo).
+    Cada uno con su hora mediana, los paquetes de los días en que llega (así la semana suma lo real), en qué % de esos días llegó y su variación
+    de hora y de volumen. `days`: cuántas veces se observó cada día de la semana (sin los excluidos); los arribos de menos de `minPkgs`, fuera. */
+export function arriboProgram(arr: Arribo[], days: number[], sep: number, minPkgs: number): InboundSlot[] {
+  const DN = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'], sdp = (x: number[]) => { const m = mean(x); return Math.sqrt(mean(x.map(v => (v - m) ** 2))); };
+  return DN.flatMap((dn, d) => {
+    const xs = arr.filter(a => a.n >= minPkgs && weekday(a.t) === d).map(a => ({ tod: tod(a.t), n: a.n, day: Math.floor(a.t / DAY) })).sort((a, b) => a.tod - b.tod);
+    const cl: (typeof xs)[] = [];
+    xs.forEach(x => { const c = cl[cl.length - 1]; if (c && x.tod - c[c.length - 1].tod <= sep) c.push(x); else cl.push([x]); });
+    return cl.map((c, i) => {
+      const ts = c.map(x => x.tod), ns = c.map(x => x.n), seen = new Set(c.map(x => x.day)).size, m = mean(ns);
+      return { name: `${dn} ${i + 1}`, day: d, arrival: Math.round(median(ts)), packages: Math.round(ns.reduce((a, b) => a + b, 0) / seen),
+        volumeVarPct: Math.min(90, Math.round((sdp(ns) / m) * 100) || 0), timeVarMin: Math.min(600, Math.round(sdp(ts))), freqPct: Math.min(100, Math.round((100 * seen) / Math.max(1, days[d]))) };
+    });
+  });
 }
 
 export interface GroupData { name: string; sharePct: number; services: { name: string; weight: number }[]; profile: { weightKg: number; lengthCm: number; widthCm: number; heightCm: number; variationPct: number } | null }

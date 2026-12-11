@@ -139,7 +139,7 @@ function InboundCard() {
       o.inbound = [...Array(n)].map((_, i) => ({
         id: uid('i'), name: `${t('cfg.truckName')} ${i + 1}`, days: [...gen.days] as Days,
         arrival: fmtHM(n === 1 ? a : a + (b - a) * i / (n - 1)), packages: Math.round(gen.pkgs / n),
-        mix: { boxes: gen.boxes, uld: gen.uld, loose: gen.loose }, pkgsPerBox: 60, pkgsPerUld: 150, volumeVarPct: 10, timeVarMin: 30,
+        mix: { boxes: gen.boxes, uld: gen.uld, loose: gen.loose }, pkgsPerBox: 60, pkgsPerUld: 150, volumeVarPct: 10, timeVarMin: 30, freqPct: 100,
       }));
     });
   };
@@ -152,7 +152,7 @@ function InboundCard() {
           <thead><tr>
             <th>{t('cfg.truckName')}</th><th>{t('cfg.days')}</th><th>{t('cfg.time')}</th><th>{t('cfg.packages')}</th>
             <th>{t('cfg.mixBoxes')}</th><th>{t('cfg.mixUld')}</th><th>{t('cfg.mixLoose')}</th><th>{t('cfg.perBox')}</th><th>{t('cfg.perUld')}</th>
-            <th>{t('cfg.volVar')}</th><th>{t('cfg.timeVar')}</th><th></th>
+            <th>{t('cfg.volVar')}</th><th>{t('cfg.timeVar')}</th><th title={t('cfg.freqTip')}>{t('cfg.freq')}</th><th></th>
           </tr></thead>
           <tbody>
             {w.inbound.map((tr, i) => (
@@ -168,6 +168,7 @@ function InboundCard() {
                 <td><Num path={`inbound.${i}.pkgsPerUld`} min={1} step={1} width={64} /></td>
                 <td><Num path={`inbound.${i}.volumeVarPct`} min={0} width={54} /></td>
                 <td><Num path={`inbound.${i}.timeVarMin`} min={0} width={54} /></td>
+                <td><Num path={`inbound.${i}.freqPct`} min={0} max={100} width={54} /></td>
                 <td><button class="x" title={t('remove')} onClick={() => { if (confirm(t('cfg.confirmDel', { name: tr.name }))) update(o => o.inbound.splice(i, 1)); }}>×</button></td>
               </tr>
             ))}
@@ -177,7 +178,7 @@ function InboundCard() {
       <button class="btn sm" style={{ marginTop: '8px' }} onClick={() => update(o => {
         const last = o.inbound[o.inbound.length - 1];
         o.inbound.push(last ? { ...structuredClone(last), id: uid('i'), name: `${t('cfg.truckName')} ${o.inbound.length + 1}` }
-          : { id: uid('i'), name: `${t('cfg.truckName')} 1`, days: [...MON_SAT] as Days, arrival: '08:00', packages: 1000, mix: { boxes: 100, uld: 0, loose: 0 }, pkgsPerBox: 60, pkgsPerUld: 150, volumeVarPct: 10, timeVarMin: 30 });
+          : { id: uid('i'), name: `${t('cfg.truckName')} 1`, days: [...MON_SAT] as Days, arrival: '08:00', packages: 1000, mix: { boxes: 100, uld: 0, loose: 0 }, pkgsPerBox: 60, pkgsPerUld: 150, volumeVarPct: 10, timeVarMin: 30, freqPct: 100 });
       })}>{t('cfg.addTruck')}</button>
 
       <div class="split">
@@ -209,12 +210,12 @@ function InboundCard() {
 function WeekCalendar({ w }: { w: Warehouse }) {
   const H = 260, scale = (w.volumePct ?? 100) / 100;
   const totals = [0, 0, 0, 0, 0, 0, 0];
-  const blocks: { d: number; top: number; label: string; pk: number }[] = [];
+  const blocks: { d: number; top: number; label: string; pk: number; occ: boolean }[] = [];
   w.inbound.forEach(tr => tr.days.forEach((on, d) => {
     if (!on) return;
-    const m = hm(tr.arrival) ?? 0;
-    totals[d] += tr.packages * scale;
-    blocks.push({ d, top: (m / DAY) * H, label: `${tr.arrival} · ${tr.name}`, pk: Math.round(tr.packages * scale) });
+    const m = hm(tr.arrival) ?? 0, f = (tr.freqPct ?? 100) / 100;
+    totals[d] += tr.packages * scale * f;
+    blocks.push({ d, top: (m / DAY) * H, label: `${tr.arrival} · ${tr.name}` + (f < 1 ? ` · ${t('cfg.freqLabel', { n: Math.round(f * 100) })}` : ''), pk: Math.round(tr.packages * scale), occ: f < 1 });
   }));
   return (
     <div class="cal">
@@ -225,7 +226,7 @@ function WeekCalendar({ w }: { w: Warehouse }) {
           <div class="calcol">
             <div class="calhd">{t('d' + d)}</div>
             <div class="calbody" style={{ height: H + 'px' }}>
-              {blocks.filter(b => b.d === d).map(b => <div class="calblk" style={{ top: b.top + 'px' }} title={b.label}>{nf(b.pk)}</div>)}
+              {blocks.filter(b => b.d === d).map(b => <div class={'calblk' + (b.occ ? ' occ' : '')} style={{ top: b.top + 'px' }} title={b.label}>{nf(b.pk)}</div>)}
             </div>
             <div class="calft">{tot ? t('cfg.calTotal', { n: nf(tot) }) : '—'}</div>
           </div>

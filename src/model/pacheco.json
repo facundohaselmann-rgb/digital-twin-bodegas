@@ -33,7 +33,7 @@
    "nota": "Supuesto hasta tener la operación: el sorter escanea de lunes a sábado y los domingos también se despacha (RC-0), así que se cubren los 7 días las 24 h; 6 personas por proceso en todo momento."
   }
  },
- "fuente": "Eventos de Tracking de Argentina, semanas del 28/11/2026 (153268 paquetes)",
+ "fuente": "Eventos de Tracking de Argentina, semanas del 28/11/2026 (153268 paquetes); arribos con los WI-3 del 02/11/2026 al 06/12/2026 (700333 paquetes)",
  "packageProfile": {
   "weightKg": 1.2,
   "lengthCm": 35,
@@ -53,10 +53,10 @@
     false,
     false
    ],
-   "arrival": "09:03",
-   "packages": 2359,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "09:36",
+   "packages": 16471,
+   "volumeVarPct": 24,
+   "timeVarMin": 40
   },
   {
    "name": "Lun 2",
@@ -69,330 +69,11 @@
     false,
     false
    ],
-   "arrival": "09:04",
-   "packages": 2418,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 3",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "09:07",
-   "packages": 260,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 4",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "09:54",
-   "packages": 2099,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 5",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "10:00",
-   "packages": 4933,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 6",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "10:14",
-   "packages": 1904,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 7",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "10:26",
-   "packages": 724,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 8",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "10:53",
-   "packages": 52,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 9",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "11:15",
-   "packages": 1774,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 10",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "13:01",
-   "packages": 270,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 11",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "13:07",
-   "packages": 234,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 12",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "14:48",
-   "packages": 76,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 13",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "15:53",
-   "packages": 1667,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 14",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "17:05",
-   "packages": 1723,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 15",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "17:23",
-   "packages": 2076,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 16",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "21:04",
-   "packages": 46,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 17",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:04",
-   "packages": 1565,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 18",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:07",
-   "packages": 1142,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 19",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:15",
-   "packages": 1659,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 20",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:25",
-   "packages": 1797,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 21",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:33",
-   "packages": 1702,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Lun 22",
-   "days": [
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:58",
-   "packages": 57,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "22:23",
+   "packages": 15559,
+   "volumeVarPct": 31,
+   "timeVarMin": 3,
+   "freqPct": 50
   },
   {
    "name": "Mar 1",
@@ -405,10 +86,11 @@
     false,
     false
    ],
-   "arrival": "01:02",
-   "packages": 1680,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "09:48",
+   "packages": 14129,
+   "volumeVarPct": 4,
+   "timeVarMin": 12,
+   "freqPct": 40
   },
   {
    "name": "Mar 2",
@@ -421,42 +103,10 @@
     false,
     false
    ],
-   "arrival": "02:10",
-   "packages": 1815,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Mar 3",
-   "days": [
-    false,
-    true,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "17:30",
-   "packages": 1379,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Mar 4",
-   "days": [
-    false,
-    true,
-    false,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "17:38",
-   "packages": 1248,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "18:45",
+   "packages": 5893,
+   "volumeVarPct": 87,
+   "timeVarMin": 124
   },
   {
    "name": "Mié 1",
@@ -469,10 +119,11 @@
     false,
     false
    ],
-   "arrival": "19:33",
-   "packages": 1849,
+   "arrival": "08:39",
+   "packages": 3623,
    "volumeVarPct": 0,
-   "timeVarMin": 0
+   "timeVarMin": 0,
+   "freqPct": 20
   },
   {
    "name": "Mié 2",
@@ -485,74 +136,11 @@
     false,
     false
    ],
-   "arrival": "20:54",
-   "packages": 1028,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Mié 3",
-   "days": [
-    false,
-    false,
-    true,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "21:24",
-   "packages": 31,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Mié 4",
-   "days": [
-    false,
-    false,
-    true,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:12",
-   "packages": 2953,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Mié 5",
-   "days": [
-    false,
-    false,
-    true,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:19",
-   "packages": 2179,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Mié 6",
-   "days": [
-    false,
-    false,
-    true,
-    false,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:26",
-   "packages": 29,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "20:03",
+   "packages": 27015,
+   "volumeVarPct": 45,
+   "timeVarMin": 114,
+   "freqPct": 80
   },
   {
    "name": "Jue 1",
@@ -565,10 +153,11 @@
     false,
     false
    ],
-   "arrival": "01:26",
-   "packages": 1702,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "10:35",
+   "packages": 7873,
+   "volumeVarPct": 90,
+   "timeVarMin": 6,
+   "freqPct": 40
   },
   {
    "name": "Jue 2",
@@ -581,378 +170,11 @@
     false,
     false
    ],
-   "arrival": "01:58",
-   "packages": 2322,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 3",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "02:05",
-   "packages": 937,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 4",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "02:39",
-   "packages": 2214,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 5",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "02:40",
-   "packages": 2265,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 6",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "02:43",
-   "packages": 2347,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 7",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "03:24",
-   "packages": 2847,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 8",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "03:55",
-   "packages": 2437,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 9",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "05:04",
-   "packages": 2417,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 10",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "07:42",
-   "packages": 1503,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 11",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "09:24",
-   "packages": 2841,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 12",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "15:52",
-   "packages": 1738,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 13",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "15:55",
-   "packages": 848,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 14",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "17:01",
-   "packages": 2248,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 15",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "18:03",
-   "packages": 1623,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 16",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "20:01",
-   "packages": 168,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 17",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "20:06",
-   "packages": 907,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 18",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "20:09",
-   "packages": 1924,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 19",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "20:09",
-   "packages": 733,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 20",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:09",
-   "packages": 296,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 21",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:10",
-   "packages": 1525,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 22",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:12",
-   "packages": 1428,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 23",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:14",
-   "packages": 1053,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 24",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:21",
-   "packages": 1861,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Jue 25",
-   "days": [
-    false,
-    false,
-    false,
-    true,
-    false,
-    false,
-    false
-   ],
-   "arrival": "22:29",
-   "packages": 2486,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "16:26",
+   "packages": 49675,
+   "volumeVarPct": 31,
+   "timeVarMin": 68,
+   "freqPct": 80
   },
   {
    "name": "Vie 1",
@@ -965,10 +187,11 @@
     false,
     false
    ],
-   "arrival": "00:33",
-   "packages": 1795,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "11:19",
+   "packages": 22664,
+   "volumeVarPct": 58,
+   "timeVarMin": 91,
+   "freqPct": 60
   },
   {
    "name": "Vie 2",
@@ -981,298 +204,11 @@
     false,
     false
    ],
-   "arrival": "00:35",
-   "packages": 2448,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 3",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "02:17",
-   "packages": 1972,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 4",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "02:24",
-   "packages": 1374,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 5",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "03:03",
-   "packages": 2635,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 6",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "03:14",
-   "packages": 1672,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 7",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "05:43",
-   "packages": 2041,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 8",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "07:07",
-   "packages": 2095,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 9",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "08:52",
-   "packages": 2000,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 10",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "09:32",
-   "packages": 2328,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 11",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "09:48",
-   "packages": 3092,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 12",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "09:54",
-   "packages": 2018,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 13",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "12:01",
-   "packages": 2978,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 14",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "14:09",
-   "packages": 1830,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 15",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "15:06",
-   "packages": 118,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 16",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "17:58",
-   "packages": 846,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 17",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "18:31",
-   "packages": 3282,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 18",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "21:16",
-   "packages": 1321,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 19",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "21:50",
-   "packages": 866,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Vie 20",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    true,
-    false,
-    false
-   ],
-   "arrival": "22:11",
-   "packages": 784,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "19:47",
+   "packages": 18085,
+   "volumeVarPct": 43,
+   "timeVarMin": 58,
+   "freqPct": 60
   },
   {
    "name": "Sáb 1",
@@ -1285,10 +221,11 @@
     true,
     false
    ],
-   "arrival": "00:08",
-   "packages": 36,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "09:42",
+   "packages": 15146,
+   "volumeVarPct": 78,
+   "timeVarMin": 74,
+   "freqPct": 60
   },
   {
    "name": "Sáb 2",
@@ -1301,10 +238,11 @@
     true,
     false
    ],
-   "arrival": "00:10",
-   "packages": 1791,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "14:49",
+   "packages": 9245,
+   "volumeVarPct": 53,
+   "timeVarMin": 39,
+   "freqPct": 40
   },
   {
    "name": "Sáb 3",
@@ -1317,826 +255,62 @@
     true,
     false
    ],
-   "arrival": "02:04",
-   "packages": 6,
+   "arrival": "18:33",
+   "packages": 4385,
    "volumeVarPct": 0,
-   "timeVarMin": 0
+   "timeVarMin": 0,
+   "freqPct": 20
   },
   {
-   "name": "Sáb 4",
+   "name": "Dom 1",
    "days": [
     false,
     false,
     false,
     false,
     false,
-    true,
-    false
+    false,
+    true
    ],
-   "arrival": "02:23",
-   "packages": 2973,
+   "arrival": "05:39",
+   "packages": 2153,
    "volumeVarPct": 0,
-   "timeVarMin": 0
+   "timeVarMin": 0,
+   "freqPct": 20
   },
   {
-   "name": "Sáb 5",
+   "name": "Dom 2",
    "days": [
     false,
     false,
     false,
     false,
     false,
-    true,
-    false
+    false,
+    true
    ],
-   "arrival": "02:34",
-   "packages": 119,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "arrival": "16:13",
+   "packages": 9982,
+   "volumeVarPct": 25,
+   "timeVarMin": 3,
+   "freqPct": 40
   },
   {
-   "name": "Sáb 6",
+   "name": "Dom 3",
    "days": [
     false,
     false,
     false,
     false,
     false,
-    true,
-    false
+    false,
+    true
    ],
-   "arrival": "02:35",
-   "packages": 67,
+   "arrival": "22:48",
+   "packages": 3512,
    "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 7",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:36",
-   "packages": 160,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 8",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:36",
-   "packages": 1878,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 9",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:38",
-   "packages": 78,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 10",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:41",
-   "packages": 30,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 11",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:42",
-   "packages": 195,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 12",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:47",
-   "packages": 19,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 13",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:47",
-   "packages": 9,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 14",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:48",
-   "packages": 22,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 15",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:50",
-   "packages": 57,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 16",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:52",
-   "packages": 4,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 17",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:53",
-   "packages": 2268,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 18",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "02:55",
-   "packages": 14,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 19",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:01",
-   "packages": 85,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 20",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:01",
-   "packages": 100,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 21",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:02",
-   "packages": 3,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 22",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:02",
-   "packages": 96,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 23",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:02",
-   "packages": 16,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 24",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:02",
-   "packages": 16,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 25",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:03",
-   "packages": 1,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 26",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:03",
-   "packages": 21,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 27",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:04",
-   "packages": 17,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 28",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:05",
-   "packages": 180,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 29",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:05",
-   "packages": 3,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 30",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:06",
-   "packages": 3,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 31",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:08",
-   "packages": 30,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 32",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:08",
-   "packages": 971,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 33",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:23",
-   "packages": 36,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 34",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:27",
-   "packages": 11,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 35",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:28",
-   "packages": 46,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 36",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:29",
-   "packages": 3,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 37",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:29",
-   "packages": 3,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 38",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:32",
-   "packages": 88,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 39",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:32",
-   "packages": 30,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 40",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:34",
-   "packages": 77,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 41",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:38",
-   "packages": 50,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 42",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:48",
-   "packages": 6,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 43",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "03:49",
-   "packages": 12,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 44",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "05:14",
-   "packages": 2713,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 45",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "10:21",
-   "packages": 1558,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 46",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "10:47",
-   "packages": 1281,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 47",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "11:00",
-   "packages": 904,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 48",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "11:01",
-   "packages": 518,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 49",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "11:28",
-   "packages": 1496,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 50",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "11:29",
-   "packages": 2440,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 51",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "13:04",
-   "packages": 2443,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 52",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "14:43",
-   "packages": 1758,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 53",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "15:31",
-   "packages": 1631,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
-  },
-  {
-   "name": "Sáb 54",
-   "days": [
-    false,
-    false,
-    false,
-    false,
-    false,
-    true,
-    false
-   ],
-   "arrival": "18:04",
-   "packages": 1,
-   "volumeVarPct": 0,
-   "timeVarMin": 0
+   "timeVarMin": 0,
+   "freqPct": 20
   }
  ],
  "mix": {
