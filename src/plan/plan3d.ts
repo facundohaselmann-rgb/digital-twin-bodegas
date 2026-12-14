@@ -12,7 +12,7 @@ import { PROCESSES, type Layout, type ProcessKey, type Warehouse, type Zone, typ
 import { assignChutes, chuteSpan, REJECT_M } from '../model/chutes';
 import { feedLine, inductionAtEnd, stripBox, type P2 } from '../model/layout';
 import { nf, t } from '../i18n';
-import { doorKey, doorTruck, palletized, side, viewLayout, type Fx, type PlayState } from './plan';
+import { doorKey, doorList, doorTruck, forkAt, palletized, side, viewLayout, type Fx, type PlayState } from './plan';
 
 const C = {
   ground: 0xdcdfe3, floor: 0xf6f6f7, grid: 0xe6e7e9, wall: 0xd5d8dc, frame: 0x272726, tape: 0xc9cbcf, lane: 0xd5d7da, cad: 0x9aa0a6,
@@ -210,6 +210,11 @@ export interface World {
   views: Record<string, { c: Vector3; s: number }>;
   /** Puntos de origen y destino de los paquetes que se mueven. */
   hub: Hub; flights: Flights;
+  /** Puertas limitadas: cada puerta en orden (P1…) con su camión y el grupo que da nombre a su etiqueta. */
+  slots: { tk: Object3D | undefined; gi: number }[];
+  /** Autoelevadores (con el pallet que llevan) y los puntos de su recorrido: puertas, stage in, desconsolidación y dónde se estacionan. */
+  forks: { g: Group; pal: Mesh }[];
+  fkPts: { door: [number, number][]; stage: [number, number]; decon: [number, number]; park: [number, number][] };
   dispose(): void;
 }
 
@@ -580,6 +585,27 @@ export function buildWorld(w: Warehouse): World {
     for (let i = 0; i < 12; i++) spots.load.push([x1 - 0.6 - (i % 4) * 0.8, z1 + 0.5 + Math.floor(i / 4) * 0.8]);
   }
 
+  /* puertas limitadas: el camión de cada puerta y la playa donde esperan; autoelevadores estacionados en el stage in */
+  const nDoors = w.capacity.doors ?? 0, dlist = nDoors ? doorList(w, L).slice(0, nDoors) : [];
+  const slots = dlist.map(d => ({ tk: trucks.get('tk:' + d.gis[0]), gi: d.gis[0] }));
+  if (dlist.length) {
+    const d0 = dlist[0], d1 = dlist[dlist.length - 1], c = (d0.c + d1.c) / 2, o = 3;
+    const [x, z] = d0.sd === 'b' ? [c, H + o] : d0.sd === 't' ? [c, -o] : d0.sd === 'r' ? [W + o, c] : [-o, c];
+    anchor('d:yard', d0.zo, 'zone', x, 3.4, z); // arriba de los camiones, entre las puertas
+  }
+  const ctr = (z: Zone | undefined): [number, number] => (z ? [z.x + z.w / 2, z.y + z.h / 2] : [W / 2, H / 2]);
+  const fkPts: World['fkPts'] = { door: dlist.map(d => ctr(d.zo)), stage: ctr(zin), decon: ctr(zd), park: [] }, forks: World['forks'] = [];
+  for (let i = 0; i < (w.capacity.forklifts ?? 0); i++) {
+    const g = new Group(), part = (c: number, sx: number, sy: number, sz: number, x: number, y: number, z: number) => { const m = new Mesh(new BoxGeometry(sx, sy, sz), mat(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+    part(C.yellow, 1.0, 1.1, 1.6, 0, 0.7, -0.2); part(C.head, 0.8, 0.08, 0.8, 0, 2.05, -0.3); // cuerpo y techo de la cabina
+    for (const x of [-0.38, 0.38]) part(C.head, 0.06, 1.9, 0.06, x, 1.1, -0.68);
+    part(C.head, 0.12, 2.0, 0.12, 0, 1.0, 0.65); // mástil
+    for (const x of [-0.25, 0.25]) part(C.metal, 0.1, 0.05, 1.0, x, 0.15, 1.2); // uñas
+    const pal = part(C.tan, 1.0, 0.9, 1.1, 0, 0.65, 1.2);
+    const [px, pz] = zin ? [zin.x + zin.w - 1.2 - i * 1.6, zin.y + zin.h - 1.2] : [W / 2, H / 2];
+    g.position.set(px, 0, pz); fkPts.park.push([px, pz]); scene.add(g); forks.push({ g, pal });
+  }
+
   /* Branch: mesas de sorting de rutas y una estantería por ruta */
   const zb = Z('branch');
   if (zb) {
@@ -656,7 +682,7 @@ export function buildWorld(w: Warehouse): World {
   const views: World['views'] = { general, sort: box([zs]) ?? general, stage: box([...laneZ, ...gs.map(g => Z('outDoor', g.id))]) ?? general, branch: box([zb]) ?? general };
 
   return {
-    scene, L, walls, fills, crowd, anchors, trucks, sel, spots, stats, chutes, views, hub, flights,
+    scene, L, walls, fills, crowd, anchors, trucks, sel, spots, stats, chutes, views, hub, flights, slots, forks, fkPts,
     dispose() { scene.traverse(o => { const m = o as Mesh; m.geometry?.dispose(); const mm = m.material; (Array.isArray(mm) ? mm : mm ? [mm] : []).forEach(x => { (x as MeshBasicMaterial).map?.dispose(); x.dispose(); }); }); },
   };
 }
@@ -707,7 +733,7 @@ export function fxPath(W: World, w: Warehouse, kind: Parameters<Fx>[0], a: strin
     return s0 && t2 ? { pts: [up(s0, 0.3), new Vector3(t2.x, 0.3, s0.z), t2], color: col(gi), size: UNIT } : null;
   }
   if (kind === 'load') {
-    const gi = a as number, s0 = H.lane.get(gi), t2 = H.door.get(gi);
+    const gi = a as number, s0 = H.lane.get(gi), t2 = H.door.get(b != null ? W.slots[+b]?.gi ?? gi : gi); // a la puerta donde está su camión
     return s0 && t2 ? { pts: [s0, t2], color: col(gi), size: UNIT } : null;
   }
   const sp = W.spots.branch[H.next++ % Math.max(1, H.brN)], t2 = H.route[a as number];
@@ -721,10 +747,16 @@ export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, 
   const F = W.fills, cap = w.capacity.basketPkgs, out = new Map<string, Label>(), gs = w.groups;
   const badge = (k: ProcessKey) => `${smp?.busy[k] ?? 0}/${smp?.duty[k] ?? 0}`;
   const q = { sort: smp?.wip.sort ?? 0, reverify: smp?.wip.reverify ?? 0, branch: smp?.wip.branch ?? 0 };
-  const units = S.stU + S.stB;
-  for (let i = 0; i < 24; i++) F.set('ib' + i, i < units ? 1 : 0, i < S.stU ? C.uld : C.tan);
-  const tin = W.trucks.get('tk:in'); if (tin) tin.visible = S.inDoor > 0;
-  out.set('z:inbound', { title: palletized(w) ? t('plan.stageIn') : t('plan.inbound'), sub: `${nf(S.stB)} ${t('plan.boxes')} · ${nf(S.stU)} ${t('plan.ulds')}` + (S.inDoor ? ' · ' + t('plan.trucksAtDoor', { n: S.inDoor }) : ''), badge: badge('unload') });
+  // con pallets, el stage in muestra los pallets bajados que esperan el autoelevador; con puertas limitadas, el de entrada atraca en una puerta
+  const pal = palletized(w), units = pal ? S.pal : S.stU + S.stB;
+  for (let i = 0; i < 24; i++) F.set('ib' + i, i < units ? 1 : 0, !pal && i < S.stU ? C.uld : C.tan);
+  const tin = W.trucks.get('tk:in'); if (tin) tin.visible = !W.slots.length && S.inDoor > 0;
+  out.set('z:inbound', { title: pal ? t('plan.stageIn') : t('plan.inbound'), sub: (pal ? t('plan.palletsN', { n: nf(Math.max(0, S.pal)) }) + ' · ' : '') + `${nf(S.stB)} ${t('plan.boxes')} · ${nf(S.stU)} ${t('plan.ulds')}` + (S.inDoor && !W.slots.length ? ' · ' + t('plan.trucksAtDoor', { n: S.inDoor }) : ''), badge: badge('unload') });
+  W.forks.forEach(({ g, pal: pl }, i) => {
+    const f = forkAt(S, i, tNow, W.fkPts.door, W.fkPts.stage, W.fkPts.decon), [x, z] = f?.p ?? W.fkPts.park[i];
+    g.position.set(x, 0, z); pl.visible = !!f?.load;
+    if (f) g.rotation.y = Math.atan2(f.dir[0], f.dir[1]);
+  });
   const open = S.openB + S.openU;
   F.keys('op').forEach((k, i) => F.set(k, i < open ? 1 : 0));
   out.set('z:decon', { title: t('plan.decon'), sub: t('plan.opening', { n: open }), badge: badge('decon') });
@@ -762,8 +794,16 @@ export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, 
     const tk = W.trucks.get('tk:' + gi);
     if (tk) (byTruck.get(tk) ?? byTruck.set(tk, []).get(tk)!).push(gi);
   });
-  // un camión por puerta: se ve si está el de alguno de sus grupos; la etiqueta (del primer grupo de la puerta) dice cuál está, o el que salió o viene
-  byTruck.forEach((gis, tk) => {
+  // con puertas limitadas, cada puerta muestra el camión que está en ella (de entrada o de salida) y la playa, cuántos esperan
+  if (W.slots.length) {
+    W.slots.forEach(({ tk, gi }, i) => {
+      const d = S.dk[i];
+      if (tk) tk.visible = !!d;
+      out.set('d:tk:' + gi, { title: `P${i + 1} · ` + (!d ? t('plan.doorFree') : d.k === 'i' ? d.nm + (d.of > 1 ? ` ${d.c}/${d.of}` : '') : trunc(gs[d.g].name.replace(/ Branch$/, ''), 14)),
+        sub: !d ? '' : d.k === 'i' ? t('plan.unloadLeft', { n: nf(Math.max(0, d.left)), of: nf(d.n) }) : t('plan.truckHere', { n: nf(S.tkPk[d.g]) }) });
+    });
+    out.set('d:yard', { title: t('plan.yardT'), sub: S.yi + S.yo ? t('plan.yardN', { i: S.yi, o: S.yo }) : t('plan.yardEmpty') });
+  } else byTruck.forEach((gis, tk) => { // un camión por puerta: se ve si está el de alguno de sus grupos; la etiqueta (del primer grupo de la puerta) dice cuál está, o el que salió o viene
     const d = doorTruck(w, S, gis, tNow);
     tk.visible = d.state === 'here';
     out.set('d:tk:' + gis[0], { title: trunc(gs[d.gi].name.replace(/ Branch$/, ''), 16), sub: d.sub });

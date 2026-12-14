@@ -78,9 +78,10 @@ interface Worker { shift: number; home: ProcessKey; proc: ProcessKey; state: 0 |
 /** q: tareas que necesitan estación; free: tareas sin estación (p. ej. sorting manual al lado del sorter). */
 interface Pool { key: ProcessKey; q: Deque<Job>; free: Deque<Job>; qPk: number; idle: Worker[]; stations: number; stBusy: number; busy: number; duty: number; incoming: number; busyW1: number; jobs: number; waitSum: number; maxQPk: number }
 /** door: 0 sin puerta, 1 esperando puerta, 2 en la puerta (solo con puertas limitadas); dock: ya puede pedir puerta (outDoorMin antes del corte). */
-interface OutTruck { gi: number; day: number; arr: number; sched: number; state: 'here' | 'closing' | 'gone'; m3: number; kg: number; units: number; pkgs: number; inflight: number; jobs: Job[]; door: 0 | 1 | 2; dock: boolean }
+interface OutTruck { gi: number; day: number; arr: number; sched: number; state: 'here' | 'closing' | 'gone'; m3: number; kg: number; units: number; pkgs: number; inflight: number; jobs: Job[]; door: 0 | 1 | 2; dock: boolean; slot: number }
 /** Puertas o autoelevadores: `n` a la vez (0 = sin límite); quien espera entra por prioridad (menor `key` primero). */
-interface Res { n: number; busy: number; q: { key: number; t: number; go: (wait: number) => void }[]; busyMin: number; last: number }
+/** `slot`: qué lugar (puerta P1…, autoelevador A1…) está ocupado, para el plano; `k` de cada espera: camión de entrada (i) o de salida (o). */
+interface Res { n: number; busy: number; slot: boolean[]; q: { key: number; t: number; k: string; go: (wait: number, slot: number) => void }[]; busyMin: number; last: number }
 
 /** Multiskill: a qué proceso va una persona que quedó libre. */
 /** `low`: procesos de baja prioridad (retornos): se hacen solo si nadie más necesita ayuda. */
@@ -123,21 +124,31 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   const at = (t: number, fn: () => void, sample = false): void => heap.push(Math.max(t, now), fn, sample);
 
   /* puertas de camión y autoelevadores: equipo, no personal (los autoelevadores vienen con su conductor) */
-  const mkRes = (n: number): Res => ({ n, busy: 0, q: [], busyMin: 0, last: 0 });
+  const mkRes = (n: number): Res => ({ n, busy: 0, slot: new Array(n).fill(false), q: [], busyMin: 0, last: 0 });
   const use = (r: Res, d: number): void => { if (r.last < WEEK) r.busyMin += r.busy * (Math.min(now, WEEK) - r.last); r.last = now; r.busy += d; };
-  const resTake = (r: Res, key: number, go: (wait: number) => void): void => { if (!r.n || r.busy < r.n) { use(r, 1); go(0); } else r.q.push({ key, t: now, go }); };
-  const resFree = (r: Res): void => {
+  const grab = (r: Res): number => { const i = r.slot.indexOf(false); if (i >= 0) r.slot[i] = true; return i; }; // sin límite: -1
+  /** Camiones esperando puerta en la playa, para el plano. */
+  const yard = (r: Res): void => { if (r === doors) L('yd', { i: r.q.filter(x => x.k === 'i').length, o: r.q.filter(x => x.k === 'o').length }); };
+  const resTake = (r: Res, key: number, go: (wait: number, slot: number) => void, k = ''): void => {
+    if (!r.n || r.busy < r.n) { use(r, 1); go(0, grab(r)); } else { r.q.push({ key, t: now, k, go }); yard(r); }
+  };
+  const resFree = (r: Res, slot: number): void => {
+    if (slot >= 0) r.slot[slot] = false;
     use(r, -1);
     if (!r.q.length) return;
     let i = 0;
     r.q.forEach((x, k) => { if (x.key < r.q[i].key) i = k; });
     const x = r.q.splice(i, 1)[0];
-    use(r, 1); x.go(now - x.t);
+    yard(r); use(r, 1); x.go(now - x.t, grab(r));
   };
   const DOORS = (cap.doors ?? 0) > 0, doors = mkRes(cap.doors ?? 0), forks = mkRes(cap.forklifts ?? 0);
   const dockWait = { in: [] as number[], out: [] as number[] };
-  /** Tarea del autoelevador: espera uno libre (en orden de pedido), lo usa `dur` minutos y sigue con `then`. */
-  const forklift = (dur: number, then: () => void): void => resTake(forks, now, () => at(now + dur, () => { resFree(forks); then(); }));
+  /** Tarea del autoelevador: espera uno libre (en orden de pedido), lo usa `dur` minutos y sigue con `then`.
+   *  `a`: baja un pallet en la puerta `d` (u) o lleva uno del stage in a la desconsolidación (m). */
+  const forklift = (dur: number, then: () => void, a: 'u' | 'm', d = -1): void => resTake(forks, now, (_, f) => {
+    L('fk', { f, a, d, m: dur });
+    at(now + dur, () => { L('fkE', { f, a }); resFree(forks, f); then(); });
+  });
 
   /* ------------------------- recursos ------------------------- */
   const pools = {} as Record<ProcessKey, Pool>;
@@ -411,18 +422,18 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     const unloadDone = (): void => { if (--tr.unloadLeft === 0) { tr.unloadEnd = now; L('inD', { ti: tr.ti }); } };
     const toSort = (pk: Pkg[]): void => pk.forEach(p => { if (rnd() * 100 < DIS.customsPct) { disc.customs++; p.done = true; finish(); resolve(p); } else submitSort(p); });
     // cada unidad que se baja es una tarea; `fin` avisa a su camión cuando terminó (con puertas limitadas, para liberar la puerta)
-    const tasks: ((fin: () => void) => void)[] = [];
+    const tasks: ((fin: () => void, door: number) => void)[] = [];
     tr.ulds.forEach(u => tasks.push(fin => submit('unload', { pk: u.length, base: () => T('unloadUld'), ...mv(D.unloadDecon, 'jack'), done: () => {
       u.forEach(p => (p.wi2 = now)); EV['WI-2'] += u.length; L('unl', { k: 'u' }); unloadDone(); fin();
       submit('decon', { pk: u.length, base: () => T('emptyUld'), ...mv(D.deconSort, TV.modes.feed, u.length / cap.containerPkgs), start: () => L('decS', { k: 'u' }), done: () => { L('decE', { k: 'u', n: u.length }); toSort(u); } });
     } })));
     const openBox = (b: Pkg[], extra = 1): void => submit('decon', { pk: b.length, base: () => T('openBox') * extra, ...mv(D.deconSort, TV.modes.feed, b.length / cap.containerPkgs), start: () => L('decS', { k: 'b' }), done: () => { L('decE', { k: 'b', n: b.length }); toSort(b); } });
     // pallets: el autoelevador los baja al stage in (la zona de descarga) y los lleva a la desconsolidación; desarmarlo suma un 10 % a abrir sus cajas
-    if (tr.pallets) tr.pallets.forEach(pl => tasks.push(fin => forklift(T('unloadPallet'), () => {
+    if (tr.pallets) tr.pallets.forEach(pl => tasks.push((fin, door) => forklift(T('unloadPallet'), () => {
       pl.forEach(b => { b.forEach(p => (p.wi2 = now)); EV['WI-2'] += b.length; L('unl', { k: 'b' }); });
       unloadDone(); fin();
-      forklift(mv(D.unloadDecon, 'forklift').tr, () => pl.forEach(b => openBox(b, 1.1)));
-    })));
+      forklift(mv(D.unloadDecon, 'forklift').tr, () => pl.forEach(b => openBox(b, 1.1)), 'm');
+    }, 'u', door)));
     // en cada viaje van las cajas que entran en un contenedor
     else tr.boxes.forEach(b => tasks.push(fin => submit('unload', { pk: b.length, base: () => T('unloadBox'), ...mv(D.unloadDecon, TV.modes.unload, 1 / Math.max(1, Math.floor(cap.containerPkgs / b.length))), done: () => {
       b.forEach(p => (p.wi2 = now)); EV['WI-2'] += b.length; L('unl', { k: 'b' }); unloadDone(); fin(); openBox(b);
@@ -435,7 +446,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
         L('lrel', { n: tr.loose.length }); toSort(tr.loose);
       }
     } })));
-    if (!DOORS) { tasks.forEach(f => f(() => {})); return; }
+    if (!DOORS) { tasks.forEach(f => f(() => {}, -1)); return; }
     // con puertas limitadas el arribo llega en uno o más camiones (de hasta inTruckPkgs paquetes), y cada uno espera su puerta;
     // su prioridad es el CPT más próximo de lo que trae
     let key = Infinity;
@@ -443,7 +454,12 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     const k = cap.inTruckPkgs ? Math.max(1, Math.ceil(tr.total / cap.inTruckPkgs)) : 1;
     for (let c = 0; c < k; c++) {
       const part = tasks.filter((_, x) => x % k === c);
-      if (part.length) resTake(doors, key, wait => { if (tr.arr < WEEK) dockWait.in.push(wait); let left = part.length; part.forEach(f => f(() => { if (--left === 0) resFree(doors); })); });
+      if (part.length) resTake(doors, key, (wait, d) => {
+        if (tr.arr < WEEK) dockWait.in.push(wait);
+        L('dk', { d, k: 'i', nm: tr.name, c: c + 1, of: k, n: part.length });
+        let left = part.length;
+        part.forEach(f => f(() => { L('dkU', { d }); if (--left === 0) { L('dkE', { d }); resFree(doors, d); } }, d));
+      }, 'i');
     }
   }));
 
@@ -632,7 +648,7 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
       for (let d = 0; d < 14; d++) {
         if (!o.days[d % 7]) continue;
         const arr = d * DAY + hm(o.arrival)!;
-        const tk: OutTruck = { gi, day: d, arr, sched: arr + W.outboundLoadWindowMin, state: 'here', m3: 0, kg: 0, units: 0, pkgs: 0, inflight: 0, jobs: [], door: 0, dock: false };
+        const tk: OutTruck = { gi, day: d, arr, sched: arr + W.outboundLoadWindowMin, state: 'here', m3: 0, kg: 0, units: 0, pkgs: 0, inflight: 0, jobs: [], door: 0, dock: false, slot: -1 };
         at(arr, () => { present[gi].push(tk); L('otA', { g: gi }); tryLoad(gi); branchReturn(gi); });
         // con puertas limitadas, la carga se prepara desde que llega (como sin puertas) pero el camión atraca outDoorMin antes del corte;
         // el que espera puerta o está en ella sigue cargando y se va al terminar su tiempo en la puerta, aunque pase el corte
@@ -679,10 +695,10 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
   function dock(tk: OutTruck): void {
     if (!tk.dock || tk.door || !tk.units) return;
     tk.door = 1;
-    resTake(doors, tk.sched, wait => { if (tk.arr < WEEK) dockWait.out.push(wait); tk.door = 2; at(now + (cap.outDoorMin ?? 20), () => close(tk)); });
+    resTake(doors, tk.sched, (wait, d) => { if (tk.arr < WEEK) dockWait.out.push(wait); tk.door = 2; tk.slot = d; L('dk', { d, k: 'o', g: tk.gi }); at(now + (cap.outDoorMin ?? 20), () => close(tk)); }, 'o');
   }
   function depart(tk: OutTruck): void {
-    if (tk.door === 2) resFree(doors);
+    if (tk.door === 2) { L('dkE', { d: tk.slot }); resFree(doors, tk.slot); }
     tk.state = 'gone';
     present[tk.gi] = present[tk.gi].filter(t => t !== tk);
     L('otD', { g: tk.gi });

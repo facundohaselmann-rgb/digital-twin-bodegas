@@ -38,6 +38,12 @@ describe('puertas y autoelevadores', () => {
     expect(one.docks!.forklifts).toBe(1);
     expect(one.docks!.forkBusyPct).toBeGreaterThan(three.docks!.forkBusyPct);
   });
+  it('lo que se anota para el plano (puertas, playa y autoelevadores) no cambia la corrida', () => {
+    const mk = () => { const w = base(); w.capacity.doors = 1; w.capacity.forklifts = 1; w.inbound.forEach(t => { t.boxesPerPallet = 4; }); normalize(w); return w; };
+    const a = simulate(mk(), { seed: 1, log: false }), b = simulate(mk(), { seed: 1 });
+    expect([b.totals.finished, b.exit.time.mean, b.docks]).toEqual([a.totals.finished, a.exit.time.mean, a.docks]);
+    expect(['dk', 'dkE', 'yd', 'fk', 'fkE'].every(k => b.log.some(e => e.e === k))).toBe(true);
+  });
 });
 
 describe('arribos ocasionales', () => {

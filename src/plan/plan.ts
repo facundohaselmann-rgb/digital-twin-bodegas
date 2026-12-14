@@ -20,13 +20,20 @@ export interface PlayState {
   hos: number; hosR: number; hosD: number;
   /** Retornos: paquetes en estantería, esperando RT-1, cajas llenas y camión RT-2 en la puerta. */
   shelf: number; rtq: number; boxes: number; rt2: number;
+  /** Puertas limitadas: quién está en cada puerta, camiones en playa (de entrada y de salida), autoelevadores y pallets en el stage in. */
+  dk: (Dock | null)[]; yi: number; yo: number; fk: (Fork | null)[]; pal: number;
 }
+/** Camión en una puerta: de entrada (arribo `nm`, camión `c` de `of`, con `left` de `n` bultos por bajar) o de salida (grupo `g`). */
+export interface Dock { k: 'i' | 'o'; g: number; nm: string; c: number; of: number; n: number; left: number }
+/** Autoelevador ocupado: baja un pallet en la puerta `d` (u) o lleva uno a la desconsolidación (m), desde `t0` durante `m` minutos. */
+export interface Fork { a: 'u' | 'm'; d: number; t0: number; m: number }
 
 export function freshState(w: Warehouse): PlayState {
   const n = w.groups.length, R = w.routes.count;
   return { inDoor: 0, stB: 0, stU: 0, stL: 0, openB: 0, openU: 0, unl: 0, trucks: 0, sorted: 0, rv: 0, br: 0, rc0: 0, picked: 0,
     bk: {}, closed: {}, lane: new Array(n).fill(0), lanePk: new Array(n).fill(0), tk: new Array(n).fill(0), tkPk: new Array(n).fill(0), tkLeft: new Array(n).fill(null),
-    route: new Array(R).fill(0), pm: new Array(R).fill(false), hos: 0, hosR: 0, hosD: 0, shelf: 0, rtq: 0, boxes: 0, rt2: 0 };
+    route: new Array(R).fill(0), pm: new Array(R).fill(false), hos: 0, hosR: 0, hosD: 0, shelf: 0, rtq: 0, boxes: 0, rt2: 0,
+    dk: new Array(w.capacity.doors ?? 0).fill(null), yi: 0, yo: 0, fk: new Array(w.capacity.forklifts ?? 0).fill(null), pal: 0 };
 }
 
 export type Fx = (kind: 'sort' | 'stage' | 'load' | 'route', a: string | number, b?: string | null) => void;
@@ -50,7 +57,7 @@ export function apply(S: PlayState, e: LogEv, fx?: Fx): void {
     case 'pmA': S.pm[e.r as number] = true; break;
     case 'pick': S.route[e.r as number] -= n; S.picked += n; S.pm[e.r as number] = false; break;
     case 'otA': { const g = e.g as number; S.tk[g] = 1; S.tkPk[g] = 0; break; }
-    case 'ld': { const g = e.g as number; S.lane[g]--; S.lanePk[g] -= n; S.tkPk[g] += n; S.rc0 += n; fx?.('load', g); break; }
+    case 'ld': { const g = e.g as number, d = S.dk.findIndex(x => x?.k === 'o' && x.g === g); S.lane[g]--; S.lanePk[g] -= n; S.tkPk[g] += n; S.rc0 += n; fx?.('load', g, d < 0 ? null : String(d)); break; }
     case 'otD': { const g = e.g as number; S.tk[g] = 0; S.tkLeft[g] = e.t; break; }
     case 'hosIn': S.hos++; break;
     case 'hosOut': S.hos--; if (e.k === 'r') S.hosR++; else S.hosD++; break;
@@ -63,6 +70,12 @@ export function apply(S: PlayState, e: LogEv, fx?: Fx): void {
     case 'box': S.boxes++; break;
     case 'rt2A': S.boxes -= n; S.rt2 = 1; break;
     case 'rt2D': S.rt2 = 0; break;
+    case 'dk': S.dk[e.d as number] = { k: e.k as 'i' | 'o', g: (e.g as number) ?? -1, nm: (e.nm as string) ?? '', c: (e.c as number) ?? 0, of: (e.of as number) ?? 0, n, left: n }; break;
+    case 'dkU': { const d = S.dk[e.d as number]; if (d) d.left--; break; }
+    case 'dkE': S.dk[e.d as number] = null; break;
+    case 'yd': S.yi = e.i as number; S.yo = e.o as number; break;
+    case 'fk': S.fk[e.f as number] = { a: e.a as 'u' | 'm', d: e.d as number, t0: e.t, m: e.m as number }; if (e.a === 'm') S.pal--; break;
+    case 'fkE': S.fk[e.f as number] = null; if (e.a === 'u') S.pal++; break;
   }
 }
 
@@ -81,6 +94,8 @@ export interface Geo {
   /** Distintivo de personal de cada proceso: «trabajando / en la zona»; `right`: anclado por su borde derecho. */
   staff: { k: ProcessKey; x: number; y: number; right: boolean }[];
   sortC: [number, number]; rvC: [number, number]; brC: [number, number];
+  /** Puertas limitadas: cada puerta en orden (P1…) con su camión dibujado; stage in, desconsolidación y dónde se estacionan los autoelevadores. */
+  slot: { cx: number; cy: number; id: number }[]; stIn: [number, number]; dec: [number, number]; park: [number, number][];
 }
 
 /** Layout a dibujar: el de la bodega o, si todavía no tiene, el de por defecto. */
@@ -149,7 +164,8 @@ function feedSvg(f: Feed): string {
 export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
   const L = viewLayout(w), gs = w.groups, so: number[] = [], br: number[] = [];
   gs.forEach((g, i) => (g.dest === 'branch' ? br : so).push(i));
-  const G: Geo = { so, br, bk: {}, lane: {}, door: {}, route: [], tk: [], staff: [], sortC: [0, 0], rvC: [0, 0], brC: [0, 0] };
+  const G: Geo = { so, br, bk: {}, lane: {}, door: {}, route: [], tk: [], staff: [], sortC: [0, 0], rvC: [0, 0], brC: [0, 0], slot: [], stIn: [0, 0], dec: [0, 0], park: [] };
+  const DOORS = (w.capacity.doors ?? 0) > 0;
   const vb = planBox(L);
   svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   const Z = (kind: ZoneKind, ref = ''): Zone | undefined => L.zones.find(z => z.kind === kind && z.ref === ref);
@@ -190,9 +206,11 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
     for (let i = 0; i < Math.min(24, cols * rows); i++) h += `<rect id="ibx${i}" class="p-box" x="${r.x + 7 + (i % cols) * 11.5}" y="${r.y + 43 + Math.floor(i / cols) * 11}" width="9" height="9" rx="1.2" style="display:none"/>`;
     h += `<text class="p-md" id="stB" x="${r.x + 7}" y="${r.y + r.h - 32}"></text><text class="p-md" id="stU" x="${r.x + 7}" y="${r.y + r.h - 20}"></text><text class="p-md" id="stL" x="${r.x + 7}" y="${r.y + r.h - 8}"></text>`;
     h += cornerBadge('unload', r, pal ? t('plan.stageIn') : t('plan.inbound'));
+    G.stIn = [r.x + r.w / 2, r.y + r.h / 2];
+    for (let i = 0; i < (w.capacity.forklifts ?? 0); i++) G.park.push([r.x + r.w - 16 - i * 26, r.y + r.h - 12]);
   }
   const zd = Z('decon');
-  if (zd) { const r = R(zd); h += area(r, `<tspan style="font-size:7.6px;letter-spacing:0">${t('plan.decon')}</tspan>`, '', fl ? feedSvg(fl) : '') + (fl ? `<text class="p-val" id="opn" x="${r.x - 6}" y="${r.y + 14}" text-anchor="end"></text>` : `<text class="p-val" id="opn" x="${r.x + 7}" y="${r.y + 36}"></text>`) + badge('decon', r.x + r.w - 5, r.y + r.h - 20, true); }
+  if (zd) { const r = R(zd); G.dec = [r.x + r.w / 2, r.y + r.h / 2]; h += area(r, `<tspan style="font-size:7.6px;letter-spacing:0">${t('plan.decon')}</tspan>`, '', fl ? feedSvg(fl) : '') + (fl ? `<text class="p-val" id="opn" x="${r.x - 6}" y="${r.y + 14}" text-anchor="end"></text>` : `<text class="p-val" id="opn" x="${r.x + 7}" y="${r.y + 36}"></text>`) + badge('decon', r.x + r.w - 5, r.y + r.h - 20, true); }
   const zh = Z('hospital');
   if (zh) { const r = R(zh); h += area(r, t('plan.hospital')) + `<text class="p-val" id="hos" x="${r.x + 7}" y="${r.y + 36}"></text><text class="p-sm" id="hosd" x="${r.x + 7}" y="${r.y + 50}"></text>` + cornerBadge('hospital', r, t('plan.hospital')); }
 
@@ -263,9 +281,8 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
     h += `<text class="p-az" x="${ux + 2}" y="${uy - 6}">${t('plan.stageout')}</text><text class="p-sm" x="${ux + 82}" y="${uy - 6}">${t('plan.stageoutSub')}</text>`;
     h += badge('load', ux + 42, uy1 + 7) + `<text class="p-az" x="${ux + 2}" y="${uy1 + 18}" style="font-size:9px">${t('plan.load')}</text>`;
   }
-  const doors = new Map<string, number[]>();
   so.forEach(gi => {
-    const g = gs[gi], zl = Z('stage', g.id), zo = Z('outDoor', g.id);
+    const g = gs[gi], zl = Z('stage', g.id);
     if (zl) {
       const r = R(zl), cy = r.y + r.h / 2;
       G.lane[gi] = { cx: r.x + Math.min(r.w, 90), cy };
@@ -275,16 +292,16 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
       for (let i = 0; i < K2; i++) h += `<rect id="sl${gi}_${i}" class="p-slot${g.reverify ? '' : ' dir'}" x="${r.x + 84 + i * (sw + 3)}" y="${r.y + (r.h - shh) / 2}" width="${sw}" height="${shh}" rx="3"/>`;
       h += `<text class="p-ovf" id="lno${gi}" x="${r.x + 86 + K2 * (sw + 3)}" y="${cy + 3}"></text>`;
     }
-    if (zo) { const k = doorKey(zo); (doors.get(k) ?? doors.set(k, []).get(k)!).push(gi); }
   });
   let dockLabel = false;
-  const dl = [...doors.values()].map(gis => { const zo = Z('outDoor', gs[gis[0]].id)!, sd = side(zo, L); return { gis, zo, sd, c: (sd === 't' || sd === 'b' ? zo.x + zo.w / 2 : zo.y + zo.h / 2) * K }; }).sort((a, b) => a.c - b.c);
-  dl.forEach(({ gis, zo, sd, c }) => {
+  const dl = doorList(w, L).map(d => ({ ...d, c: d.c * K }));
+  dl.forEach(({ gis, zo, sd, c }, di) => {
     const r = R(zo), cx = r.x + r.w / 2, cy = r.y + r.h / 2, id = gis[0];
     // en una pared de arriba o de abajo, el camión no pasa la mitad del camino hasta la puerta de al lado
     const near = Math.min(Infinity, ...dl.filter(o => o.sd === sd && o.c !== c).map(o => Math.abs(o.c - c)));
     gis.forEach(gi => { G.door[gi] = { cx, cy }; });
     G.tk.push(gis);
+    if (DOORS && di < (w.capacity.doors ?? 0)) G.slot.push({ cx, cy, id });
     h += `<rect class="p-dock" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="1"/>`;
     const tw = sd === 't' || sd === 'b' ? Math.max(60, Math.min(118, near - 6)) : 118, th = Math.max(14, Math.min(40, (sd === 'l' || sd === 'r' ? r.h : r.w) - 2));
     const tx = sd === 'r' ? W + 12 : sd === 'l' ? -12 - tw : cx - tw / 2, ty = sd === 't' ? -12 - th : sd === 'b' ? H + 12 : cy - th / 2;
@@ -293,7 +310,11 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
     h += `<text class="p-md" id="tkn${id}" x="${tx + 8}" y="${ty + th / 2 - (th > 28 ? 2 : -3)}">${esc(truckName(w, id, gis.length))}</text>`;
     h += (th > 28 ? `<text class="p-sm" id="tks${id}" x="${tx + 8}" y="${ty + th / 2 + 10}"></text>` : '') + `</g>`;
     // el título del muelle va afuera: abajo de los camiones si están en la pared de abajo (arriba pisaría la pared)
-    if (!dockLabel) { h += `<text class="p-az" x="${tx}" y="${sd === 'b' ? ty + th + 13 : ty - 6}" style="font-size:9px">${t('plan.dock')}</text>`; dockLabel = true; }
+    if (!dockLabel) {
+      const ly = sd === 'b' ? ty + th + 13 : ty - 6, lab = DOORS ? t('plan.docks') : t('plan.dock');
+      h += `<text class="p-az" x="${tx}" y="${ly}" style="font-size:9px">${lab}</text>` + (DOORS ? `<text class="p-sm" id="yard" x="${tx + lab.length * 6 + 10}" y="${ly}"></text>` : '');
+      dockLabel = true;
+    }
   });
 
   /* Branch: sorting de rutas y lugar de cada ruta hasta que pasa el cartero */
@@ -347,6 +368,8 @@ export function buildPlan(svg: SVGSVGElement, w: Warehouse): Geo {
     const r = R(z), g = gs.find(x => x.id === z.ref);
     h += `<rect class="zhit" data-zone="${z.kind}:${esc(z.ref)}" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="6"><title>${esc(t('z.' + z.kind) + (g ? ' · ' + g.name : ''))}</title></rect>`;
   });
+  // autoelevadores: arrancan estacionados en el stage in
+  G.park.forEach(([x, y], i) => { h += `<g id="fk${i}" class="fk" transform="translate(${x} ${y})"><title>${t('plan.forklift', { n: i + 1 })}</title><rect class="pl" x="-5" y="-17" width="10" height="9" rx="1"/><rect class="b" x="-8" y="-7" width="16" height="12" rx="2.5"/><text x="0" y="3">A${i + 1}</text></g>`; });
   h += `<g id="fx"></g>`;
   svg.innerHTML = h;
   return G;
@@ -371,6 +394,24 @@ const dayTime = (x: number) => `${t('d' + (Math.floor(x / DAY) % 7))} ${fmtHM(x)
 export const palletized = (w: Warehouse): boolean => (w.capacity.forklifts ?? 0) > 0 && w.inbound.some(t => (t.boxesPerPallet ?? 0) > 0);
 /** Puerta de salida: los grupos con la misma puerta comparten camión (en el 2D y en el 3D). */
 export const doorKey = (z: Zone): string => [z.x, z.y, z.w, z.h].map(v => v.toFixed(1)).join(':');
+/** Puertas de salida en orden (P1, P2…, a lo largo de las paredes): una por puerta, con los grupos que la comparten. `c`: su posición en metros. */
+export function doorList(w: Warehouse, L: Layout): { gis: number[]; zo: Zone; sd: 'l' | 'r' | 't' | 'b'; c: number }[] {
+  const m = new Map<string, number[]>(), zo = (gi: number) => L.zones.find(z => z.kind === 'outDoor' && z.ref === w.groups[gi].id);
+  w.groups.forEach((g, gi) => { const z = g.dest !== 'branch' ? zo(gi) : undefined; if (z) { const k = doorKey(z); (m.get(k) ?? m.set(k, []).get(k)!).push(gi); } });
+  return [...m.values()].map(gis => { const z = zo(gis[0])!, sd = side(z, L); return { gis, zo: z, sd, c: sd === 't' || sd === 'b' ? z.x + z.w / 2 : z.y + z.h / 2 }; }).sort((a, b) => a.c - b.c);
+}
+/** Dónde está el autoelevador `i` (null si está libre): va y vuelve en ángulo recto entre la puerta y el stage in (bajando un pallet)
+ *  o entre el stage in y la desconsolidación; a la ida lleva el pallet. `dir`: hacia dónde avanza. En las unidades del que llama (2D o 3D). */
+export function forkAt(S: PlayState, i: number, tNow: number, door: [number, number][], stage: [number, number], decon: [number, number]): { p: [number, number]; load: boolean; dir: [number, number] } | null {
+  const f = S.fk[i];
+  if (!f) return null;
+  const a = f.a === 'u' ? door[f.d] ?? stage : stage, b = f.a === 'u' ? stage : decon, mid: [number, number] = [a[0], b[1]];
+  const u = Math.max(0, Math.min(1, (tNow - f.t0) / (f.m || 1))), v = u < 0.5 ? u * 2 : 2 - u * 2, back = u >= 0.5;
+  const l1 = Math.abs(b[1] - a[1]), l2 = Math.abs(b[0] - a[0]), d = v * (l1 + l2 || 1);
+  const p: [number, number] = d <= l1 ? [a[0], a[1] + Math.sign(b[1] - a[1]) * d] : [mid[0] + Math.sign(b[0] - a[0]) * (d - l1), mid[1]];
+  const seg: [number, number] = d <= l1 && l1 ? [0, Math.sign(b[1] - a[1])] : [Math.sign(b[0] - a[0]), 0];
+  return { p, load: !back, dir: back ? [-seg[0], -seg[1]] : seg };
+}
 /** Nombre en el camión: el del grupo y, si la puerta es compartida, cuántos grupos más la usan. */
 const truckName = (w: Warehouse, gi: number, n: number): string => trunc(w.groups[gi].name.replace(/ Branch$/, ''), n > 1 ? 11 : 14) + (n > 1 ? ` +${n - 1}` : '');
 /** Camión de una puerta: el del grupo que está cargando; si no, el que salió hace menos de 2 h; si no, el próximo en llegar. */
@@ -385,17 +426,18 @@ export function doorTruck(w: Warehouse, S: PlayState, gis: number[], tNow: numbe
 export function renderPlan(G: Geo, S: PlayState, tNow: number, w: Warehouse, r: SimResult, smp: Sample | null): void {
   const queue = { sort: smp?.wip.sort ?? 0, reverify: smp?.wip.reverify ?? 0, branch: smp?.wip.branch ?? 0 };
   const cap = w.capacity.basketPkgs;
-  setTxt('ind', S.inDoor ? t('plan.trucksAtDoor', { n: S.inDoor }) : '');
-  const units = S.stU + S.stB;
+  setTxt('ind', S.inDoor && !G.slot.length ? t('plan.trucksAtDoor', { n: S.inDoor }) : ''); // con puertas limitadas, cada puerta ya dice quién está
+  // con pallets, el stage in muestra los pallets bajados que esperan el autoelevador
+  const pal = palletized(w), units = pal ? S.pal : S.stU + S.stB;
   for (let i = 0; i < 24; i++) {
     const e = document.getElementById('ibx' + i);
     if (!e) continue;
     const v = i < units ? '' : 'none';
     if (e.style.display !== v) e.style.display = v;
-    const c = i < S.stU ? 'p-box uld' : 'p-box';
+    const c = pal ? 'p-box pal' : i < S.stU ? 'p-box uld' : 'p-box';
     if (e.getAttribute('class') !== c) e.setAttribute('class', c);
   }
-  setTxt('stB', `${nf(S.stB)} ${t('plan.boxes')}`);
+  setTxt('stB', pal ? `${t('plan.palletsN', { n: nf(Math.max(0, S.pal)) })} · ${nf(S.stB)} ${t('plan.boxes')}` : `${nf(S.stB)} ${t('plan.boxes')}`);
   setTxt('stU', `${nf(S.stU)} ${t('plan.ulds')}`);
   setTxt('stL', `${nf(S.stL)} ${t('plan.loose')}`);
   setTxt('opn', t('plan.opening', { n: S.openB + S.openU }));
@@ -422,11 +464,27 @@ export function renderPlan(G: Geo, S: PlayState, tNow: number, w: Warehouse, r: 
     setTxt('lno' + gi, S.lane[gi] > K ? `+${S.lane[gi] - K}` : '');
     setTxt('lnp' + gi, t('plan.pkg', { n: nf(S.lanePk[gi]) }));
   });
-  G.tk.forEach(gis => {
+  // con puertas limitadas, cada puerta muestra el camión que está en ella (de entrada o de salida) y los que esperan quedan en la playa
+  if (G.slot.length) {
+    G.slot.forEach(({ id }, i) => {
+      const d = S.dk[i];
+      setCls('tk' + id, 'tk' + (d ? (d.k === 'i' ? ' here in' : ' here') : ''));
+      setTxt('tkn' + id, `P${i + 1} · ` + (!d ? t('plan.doorFree') : d.k === 'i' ? trunc(d.nm, 8) + (d.of > 1 ? ` ${d.c}/${d.of}` : '') : trunc(w.groups[d.g].name.replace(/ Branch$/, ''), 11)));
+      setTxt('tks' + id, !d ? '' : d.k === 'i' ? t('plan.unloadLeft', { n: nf(Math.max(0, d.left)), of: nf(d.n) }) : t('plan.truckHere', { n: nf(S.tkPk[d.g]) }));
+    });
+    setTxt('yard', S.yi + S.yo ? t('plan.yard', { i: S.yi, o: S.yo }) : t('plan.yardEmpty'));
+  } else G.tk.forEach(gis => {
     const d = doorTruck(w, S, gis, tNow), id = gis[0];
     setCls('tk' + id, 'tk' + (d.state ? ' ' + d.state : ''));
     setTxt('tkn' + id, truckName(w, d.gi, gis.length));
     setTxt('tks' + id, d.sub);
+  });
+  G.park.forEach((pk, i) => {
+    const el = document.getElementById('fk' + i), f = forkAt(S, i, tNow, G.slot.map(s => [s.cx, s.cy]), G.stIn, G.dec), [x, y] = f?.p ?? pk;
+    if (!el) return;
+    el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    const c = 'fk' + (f ? ' busy' : '') + (f?.load ? ' load' : '');
+    if (el.getAttribute('class') !== c) el.setAttribute('class', c);
   });
   const maxR = Math.max(1, ...r.routeTotals.map(x => x / 6));
   G.route.forEach((R, i) => {
@@ -484,7 +542,7 @@ export class FxLayer {
     const via = (p: [number, number], q: [number, number]): [number, number][] => [p, [q[0], p[1]], q]; // en ángulo recto
     if (kind === 'sort') { const k = G.bk[a as string]; if (k) this.spawn(via(G.sortC, [k.x + k.w / 2, k.y + k.h / 2]), 'pk', 7, 6); }
     else if (kind === 'stage') { const L = G.lane[a as number]; if (!L) return; const k = b ? G.bk[b] : null; this.spawn(via(k ? [k.x + k.w / 2, k.y + k.h / 2] : G.rvC, [L.cx, L.cy]), 'ct', 12, 9); }
-    else if (kind === 'load') { const L = G.lane[a as number], D = G.door[a as number]; if (L && D) this.spawn(via([L.cx, L.cy], [D.cx, D.cy]), 'ct', 12, 9); }
+    else if (kind === 'load') { const L = G.lane[a as number], D = (b != null ? G.slot[+b] : null) ?? G.door[a as number]; if (L && D) this.spawn(via([L.cx, L.cy], [D.cx, D.cy]), 'ct', 12, 9); } // a la puerta donde está su camión
     else if (kind === 'route') { const R = G.route[a as number]; if (R) this.spawn(via(G.brC, [R.x + R.w / 2, R.y + R.h / 2]), 'br', 7, 6); }
   };
 }

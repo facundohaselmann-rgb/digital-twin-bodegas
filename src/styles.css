@@ -195,6 +195,13 @@ select{border:1px solid var(--line);background:var(--surface);border-radius:8px;
 .tk.here rect.b{fill:var(--orange-l);stroke:var(--orange);stroke-dasharray:none;stroke-width:1.6}
 .tk.gone{opacity:.55}
 .tk.gone rect.b{stroke-dasharray:none;fill:var(--green-l);stroke:var(--green)}
+.tk.here.in rect.b{fill:rgba(42,120,214,.16);stroke:var(--s4)}
+.p-box.pal{fill:#d9b98a;stroke:#9c7943}
+.fk rect.b{fill:var(--s6);stroke:var(--shady);stroke-width:1}
+.fk rect.pl{fill:#d9b98a;stroke:#9c7943;stroke-width:.8;display:none}
+.fk.load rect.pl{display:inline}
+.fk text{font-size:7.5px;font-weight:700;fill:var(--shady);text-anchor:middle}
+.fk:not(.busy){opacity:.6}
 .rt rect.b{fill:var(--slot);stroke:var(--slot-b);stroke-width:1.2}
 .rt rect.f{fill:var(--green);opacity:.28}
 .rt.ready rect.b{stroke:var(--green);stroke-width:2}
