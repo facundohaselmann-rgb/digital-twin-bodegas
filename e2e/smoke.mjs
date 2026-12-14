@@ -236,10 +236,12 @@ if (projName !== 'Modelo manual chico') errs.push('no se abrió el modelo manual
 // Pacheco (la única con cinta de alimentación y puertas compartidas): el 2D dibuja la cinta, los 10 puestos de volcado, las 2 bocas de rechazo y un camión por puerta
 await pg.click('.sidebar .filebar button:first-child'); await pg.click('.st-card:nth-child(1)'); await pg.click('.st-country:has-text("Argentina")'); await pg.click('.st-wh .btn.pri');
 await pg.waitForSelector('#plan .p-feed', { state: 'attached', timeout: 15000 });
-const pac = await pg.evaluate(() => ['.p-feed', '.p-st', '.p-rej', '.p-plat', '.tk'].map(s => document.querySelectorAll('#plan ' + s).length).join(' '));
-console.log('Pacheco 2D (cinta, puestos, rechazo, plataforma, camiones):', pac);
-// 32 despachos por 4 puertas: un camión por puerta
-if (pac !== '1 10 2 1 4') errs.push('el 2D de Pacheco no dibuja la cinta de alimentación completa o un camión por puerta: ' + pac);
+const pac = await pg.evaluate(() => ['.p-feed', '.p-st', '.p-rej', '.p-plat', '.tk', '.fk'].map(s => document.querySelectorAll('#plan ' + s).length).join(' '));
+const p1 = await pg.locator('#plan .tk text').first().textContent();
+console.log('Pacheco 2D (cinta, puestos, rechazo, plataforma, camiones, autoelevadores):', pac, '· primera puerta:', p1);
+// 32 despachos por 4 puertas compartidas por la entrada y la salida: un camión por puerta, con su número; 2 autoelevadores
+if (pac !== '1 10 2 1 4 2') errs.push('el 2D de Pacheco no dibuja la cinta de alimentación completa, un camión por puerta o los autoelevadores: ' + pac);
+if (!p1?.startsWith('P1 · ')) errs.push('la primera puerta de Pacheco no dice P1: ' + p1);
 console.log('workers creados:', workers);
 if (workers < 4) errs.push('las simulaciones no corren en workers (el worker no carga)');
 console.log('ERRORS:', errs.length ? errs : 'ninguno');

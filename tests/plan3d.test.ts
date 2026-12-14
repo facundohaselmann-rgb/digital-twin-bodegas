@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { jamaicaWarehouse, pachecoWarehouse, sorterWarehouse } from '../src/model/defaults';
 import { normalize } from '../src/model/normalize';
 import { simulate } from '../src/engine/simulate';
-import { freshState } from '../src/plan/plan';
+import { apply, forkAt, freshState } from '../src/plan/plan';
 import { buildWorld, chuteAt, fxPath, selectZone, updateWorld, zoneAt } from '../src/plan/plan3d';
 
 describe('plano 3D', () => {
@@ -67,11 +67,40 @@ describe('plano 3D', () => {
     expect(P.anchors.some(a => a.key === 'z:reverify')).toBe(false); // nadie reverifica
     expect(P.anchors.filter(a => a.key.startsWith('d:of:')).length).toBe(2); // las dos oficinas
     expect(P.anchors.filter(a => a.key.startsWith('z:group:')).every(a => a.level === 'detail')).toBe(true); // 33 nombres: de cerca
-    const S = freshState(wp), gi = 0, other = wp.groups.findIndex((_, i) => i !== gi && P.trucks.get('tk:' + i) === P.trucks.get('tk:' + gi));
+    const w0 = { ...wp, capacity: { ...wp.capacity, doors: 0 } }, P0 = buildWorld(w0); // sin puertas limitadas, cada camión va a la puerta de su grupo
+    const S = freshState(w0), gi = 0, other = w0.groups.findIndex((_, i) => i !== gi && P0.trucks.get('tk:' + i) === P0.trucks.get('tk:' + gi));
     S.tk[other] = 1; // el camión de otro grupo de la misma puerta: se ve el camión y la etiqueta de la puerta dice cuál es
-    const lb = updateWorld(P, S, 600, wp, simulate(wp, { log: false }), null);
-    expect(P.trucks.get('tk:' + gi)!.visible).toBe(true);
-    expect(lb.get('d:tk:' + gi)!.title.startsWith(wp.groups[other].name.slice(0, 10))).toBe(true);
+    const lb = updateWorld(P0, S, 600, w0, simulate(w0, { log: false }), null);
+    expect(P0.trucks.get('tk:' + gi)!.visible).toBe(true);
+    expect(lb.get('d:tk:' + gi)!.title.startsWith(w0.groups[other].name.slice(0, 10))).toBe(true);
+  });
+  it('puertas y autoelevadores (Pacheco): un camión por puerta, la playa, los pallets del stage in y los autoelevadores en movimiento', () => {
+    const wp = pachecoWarehouse(); normalize(wp);
+    const r = simulate(wp), P = buildWorld(wp), S = freshState(wp);
+    expect([P.slots.length, P.forks.length]).toEqual([4, 2]);
+    let kinds = '', maxPal = 0, checked = 0;
+    for (const e of r.log) {
+      if (e.e === 'dk') expect(S.dk[e.d as number]).toBeNull(); // nunca dos camiones en la misma puerta
+      apply(S, e);
+      expect(S.pal).toBeGreaterThanOrEqual(0);
+      maxPal = Math.max(maxPal, S.pal);
+      if (e.e === 'dk' && !kinds.includes(e.k as string)) { // el primero de entrada y el primero de salida: se ve el camión y la etiqueta dice la puerta
+        kinds += e.k;
+        const d = e.d as number, lb = updateWorld(P, S, e.t, wp, r, null);
+        expect(P.slots[d].tk!.visible).toBe(true);
+        expect(lb.get('d:tk:' + P.slots[d].gi)!.title.startsWith(`P${d + 1} · `)).toBe(true);
+        expect(lb.has('d:yard')).toBe(true);
+      }
+      if (e.e === 'fk' && checked < 2) { // a mitad de la ida, el autoelevador está entre la puerta (o el stage in) y su destino, con el pallet
+        const f = forkAt(S, e.f as number, e.t + (e.m as number) / 4, P.fkPts.door, P.fkPts.stage, P.fkPts.decon)!;
+        expect(f.load).toBe(true);
+        expect(f.p).not.toEqual(P.fkPts.park[e.f as number]);
+        checked++;
+      }
+    }
+    expect(kinds.length).toBe(2);
+    expect(maxPal).toBeGreaterThan(0);
+    expect(S.fk.every(f => f === null)).toBe(true); // al final de la corrida, todos libres
   });
   it('la inducción y la boca 1 van en la punta de la cinta más cercana a la desconsolidación', () => {
     const ws = sorterWarehouse(); normalize(ws);
