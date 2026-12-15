@@ -12,7 +12,7 @@ import { PROCESSES, type Layout, type ProcessKey, type Warehouse, type Zone, typ
 import { assignChutes, chuteSpan, REJECT_M } from '../model/chutes';
 import { feedLine, inductionAtEnd, stripBox, type P2 } from '../model/layout';
 import { nf, t } from '../i18n';
-import { doorKey, doorList, doorTruck, forkAt, palletized, side, viewLayout, type Fx, type PlayState } from './plan';
+import { doorKey, doorLabel, doorList, doorTruck, forkAt, palletized, side, viewLayout, type Fx, type PlayState } from './plan';
 
 const C = {
   ground: 0xdcdfe3, floor: 0xf6f6f7, grid: 0xe6e7e9, wall: 0xd5d8dc, frame: 0x272726, tape: 0xc9cbcf, lane: 0xd5d7da, cad: 0x9aa0a6,
@@ -797,10 +797,8 @@ export function updateWorld(W: World, S: PlayState, tNow: number, w: Warehouse, 
   // con puertas limitadas, cada puerta muestra el camión que está en ella (de entrada o de salida) y la playa, cuántos esperan
   if (W.slots.length) {
     W.slots.forEach(({ tk, gi }, i) => {
-      const d = S.dk[i];
-      if (tk) tk.visible = !!d;
-      out.set('d:tk:' + gi, { title: `P${i + 1} · ` + (!d ? t('plan.doorFree') : d.k === 'i' ? d.nm + (d.of > 1 ? ` ${d.c}/${d.of}` : '') : trunc(gs[d.g].name.replace(/ Branch$/, ''), 14)),
-        sub: !d ? '' : d.k === 'i' ? t('plan.unloadLeft', { n: nf(Math.max(0, d.left)), of: nf(d.n) }) : t('plan.truckHere', { n: nf(S.tkPk[d.g]) }) });
+      if (tk) tk.visible = !!S.dk[i];
+      out.set('d:tk:' + gi, doorLabel(w, S, i, 14));
     });
     out.set('d:yard', { title: t('plan.yardT'), sub: S.yi + S.yo ? t('plan.yardN', { i: S.yi, o: S.yo }) : t('plan.yardEmpty') });
   } else byTruck.forEach((gis, tk) => { // un camión por puerta: se ve si está el de alguno de sus grupos; la etiqueta (del primer grupo de la puerta) dice cuál está, o el que salió o viene

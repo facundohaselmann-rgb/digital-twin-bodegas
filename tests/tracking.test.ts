@@ -118,4 +118,14 @@ describe('calibración por país', () => {
     expect([w.name, w.country, w.sorting.type, w.capacity.stations.sort]).toEqual(['Argentina', 'Argentina', 'sorter', 6]);
     expect([w.shifts[0].start, w.shifts[0].end, w.shifts[0].breaks.length, w.shifts[0].staff.sort, w.shifts[0].staff.unload]).toEqual(['06:00', '14:00', 0, 5, 2]);
   });
+  it('el camión de salida cierra a la ventana de carga de la calibración: su corte es el de la grilla', () => {
+    const d = structuredClone(jamaica) as CountryData;
+    expect(countryFrom(d).outboundLoadWindowMin).toBe(60);
+    d.ventanaDeCargaMin = 45; // llega 45 min antes del corte: MAT lo cierra 45 min después de que llega
+    expect(countryFrom(d).outboundLoadWindowMin).toBe(45);
+    for (const p of ['jamaica', 'argentina']) { // el archivo de datos tiene la misma ventana que el del país
+      const cfg = JSON.parse(readFileSync(`tools/paises/${p}.json`, 'utf8')), data = JSON.parse(readFileSync(cfg.salida, 'utf8'));
+      expect(data.ventanaDeCargaMin).toBe(cfg.ventanaDeCargaMin);
+    }
+  });
 });

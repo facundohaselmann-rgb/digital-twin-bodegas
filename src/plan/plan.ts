@@ -400,6 +400,13 @@ export function doorList(w: Warehouse, L: Layout): { gis: number[]; zo: Zone; sd
   w.groups.forEach((g, gi) => { const z = g.dest !== 'branch' ? zo(gi) : undefined; if (z) { const k = doorKey(z); (m.get(k) ?? m.set(k, []).get(k)!).push(gi); } });
   return [...m.values()].map(gis => { const z = zo(gis[0])!, sd = side(z, L); return { gis, zo: z, sd, c: sd === 't' || sd === 'b' ? z.x + z.w / 2 : z.y + z.h / 2 }; }).sort((a, b) => a.c - b.c);
 }
+/** Etiqueta de la puerta `i` con puertas limitadas: quién está (el nombre, hasta `n` letras) y qué le falta o lleva. */
+export function doorLabel(w: Warehouse, S: PlayState, i: number, n: number): { title: string; sub: string } {
+  const d = S.dk[i];
+  if (!d) return { title: `P${i + 1} · ${t('plan.doorFree')}`, sub: '' };
+  if (d.k === 'i') return { title: `P${i + 1} · ${trunc(d.nm, n)}` + (d.of > 1 ? ` ${d.c}/${d.of}` : ''), sub: t('plan.unloadLeft', { n: nf(Math.max(0, d.left)), of: nf(d.n) }) };
+  return { title: `P${i + 1} · ${trunc(w.groups[d.g].name.replace(/ Branch$/, ''), n)}`, sub: t('plan.truckHere', { n: nf(S.tkPk[d.g]) }) };
+}
 /** Dónde está el autoelevador `i` (null si está libre): va y vuelve en ángulo recto entre la puerta y el stage in (bajando un pallet)
  *  o entre el stage in y la desconsolidación; a la ida lleva el pallet. `dir`: hacia dónde avanza. En las unidades del que llama (2D o 3D). */
 export function forkAt(S: PlayState, i: number, tNow: number, door: [number, number][], stage: [number, number], decon: [number, number]): { p: [number, number]; load: boolean; dir: [number, number] } | null {
@@ -467,10 +474,10 @@ export function renderPlan(G: Geo, S: PlayState, tNow: number, w: Warehouse, r: 
   // con puertas limitadas, cada puerta muestra el camión que está en ella (de entrada o de salida) y los que esperan quedan en la playa
   if (G.slot.length) {
     G.slot.forEach(({ id }, i) => {
-      const d = S.dk[i];
+      const d = S.dk[i], lb = doorLabel(w, S, i, 11);
       setCls('tk' + id, 'tk' + (d ? (d.k === 'i' ? ' here in' : ' here') : ''));
-      setTxt('tkn' + id, `P${i + 1} · ` + (!d ? t('plan.doorFree') : d.k === 'i' ? trunc(d.nm, 8) + (d.of > 1 ? ` ${d.c}/${d.of}` : '') : trunc(w.groups[d.g].name.replace(/ Branch$/, ''), 11)));
-      setTxt('tks' + id, !d ? '' : d.k === 'i' ? t('plan.unloadLeft', { n: nf(Math.max(0, d.left)), of: nf(d.n) }) : t('plan.truckHere', { n: nf(S.tkPk[d.g]) }));
+      setTxt('tkn' + id, lb.title);
+      setTxt('tks' + id, lb.sub);
     });
     setTxt('yard', S.yi + S.yo ? t('plan.yard', { i: S.yi, o: S.yo }) : t('plan.yardEmpty'));
   } else G.tk.forEach(gis => {

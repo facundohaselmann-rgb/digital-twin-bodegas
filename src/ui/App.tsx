@@ -66,6 +66,9 @@ export function App() {
   const optimizer = useOptimizer();
   const fileRef = useRef<HTMLInputElement>(null);
   const seq = useRef(0);
+  /** El proyecto de ahora, para lo que termina después de que la persona siguió editando. */
+  const latest = useRef(project);
+  latest.current = project;
   /** Deshacer: hasta 20 estados anteriores del proyecto. */
   const history = useRef<Project[]>([]);
   const lastK = useRef<Kpis | null>(null);
@@ -181,8 +184,8 @@ export function App() {
     runBatch(ws, n, setCmpProgress).then(rs => {
       const s = rs.map(summarizeRuns);
       setCmp({ names, s, at, n });
-      if (at === project.updatedAt) setRep({ s: s[activeIdx], progress: null }); // ya tenemos las corridas del escenario activo
-    }).catch(() => undefined).finally(() => setCmpProgress(null));
+      if (at === latest.current.updatedAt) setRep({ s: s[activeIdx], progress: null }); // ya tenemos las corridas del escenario activo, si no cambió
+    }).catch(e => { if ((e as Error).message !== CANCELLED) say(String(e)); }).finally(() => setCmpProgress(null));
   };
 
   const switchLang = (l: Lang) => { setLang(l); setLangState(l); document.documentElement.lang = l; };

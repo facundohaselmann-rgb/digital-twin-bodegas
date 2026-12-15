@@ -94,6 +94,7 @@ export function parseDxf(text: string): DxfResult {
     // POLYLINE clásica: sus VERTEX vienen como registros siguientes hasta SEQEND
     let poly: { pts: Pt[]; closed: boolean } | null = null;
     for (const e of ents) {
+      if (truncated) return; // ya no se dibuja nada más: no recorre el resto de los bloques
       if (e.c.some(([c, v]) => c === 67 && v === '1')) continue; // espacio papel
       if (poly && e.type !== 'VERTEX') { add(close(poly.pts.map(tf), poly.closed)); poly = null; }
       switch (e.type) {

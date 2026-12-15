@@ -85,6 +85,7 @@ const inVal = (LL ? arriboProgram(arribos(all, LL).filter(a => a.t >= VAL[0] && 
 const data: CountryData = {
   pais: P.pais,
   operacion: P.operacion,
+  ventanaDeCargaMin: LOAD_WINDOW, // MAT cierra el camión este tiempo después de que llega: así su corte es el de la grilla
   fuente: `Eventos de Tracking de ${P.pais}, semanas del ${weeksLabel} (${cal.length} paquetes)` + (P.cpt ? `; salidas con la grilla de CPT (${P.cpt.length} cortes)` : '') + (LL ? `; arribos con los WI-3 del ${LL.semanas[0]} al ${new Date(W3R[1] * 60000 - 864e5).toLocaleDateString('es-AR', { timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric' })} (${w3.length} paquetes)` : ''),
   packageProfile: groupData(cal, () => 'todos', 0)[0].profile!,
   inbound: inCal,

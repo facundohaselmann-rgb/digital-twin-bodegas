@@ -64,7 +64,7 @@ export function summarize(xs: number[]): Summary {
   const mean = v.reduce((a, b) => a + b, 0) / n;
   if (n < 2) return { mean, ci: NaN, min: mean, max: mean };
   const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)), df = n - 1;
-  // shortcut: aproximación de t(0,975; gl) con error < 1 % desde 4 corridas; alcanza para el rango de corridas que se usa (≥ 5)
-  const t = 1.96 + 2.37 / df + 2.8 / (df * df);
+  // t(0,975; gl): exacta hasta 4 grados de libertad; desde 5, una aproximación con error < 1 %
+  const t = df <= 4 ? [12.706, 4.303, 3.182, 2.776][df - 1] : 1.96 + 2.37 / df + 2.8 / (df * df);
   return { mean, ci: (t * sd) / Math.sqrt(n), min: Math.min(...v), max: Math.max(...v) };
 }
