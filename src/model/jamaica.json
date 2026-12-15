@@ -35,6 +35,7 @@
    "nota": "2 en sorting, como las 2 PDA de la actividad de usuarios; descarga, rutas y carga las cubren entre ellas. Productividad 100 %: el WI-3 y el LM-1 van con los tiempos medidos; el resto, de catálogo hasta cronometrarlo."
   }
  },
+ "ventanaDeCargaMin": 60,
  "fuente": "Eventos de Tracking de Jamaica, semanas del 2, 9 y 16/11/2026 (27224 paquetes); actividad de usuarios (27156 escaneos WI-3 seguidos)",
  "packageProfile": {
   "weightKg": 1.4,

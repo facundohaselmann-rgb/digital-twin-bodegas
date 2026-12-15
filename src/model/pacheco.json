@@ -33,6 +33,7 @@
    "nota": "Supuesto hasta tener la operación: el sorter escanea de lunes a sábado y los domingos también se despacha (RC-0), así que se cubren los 7 días las 24 h; 6 personas por proceso en todo momento."
   }
  },
+ "ventanaDeCargaMin": 60,
  "fuente": "Eventos de Tracking de Argentina, semanas del 28/11/2026 (153268 paquetes); salidas con la grilla de CPT (51 cortes); arribos con los WI-3 del 02/11/2026 al 06/12/2026 (700333 paquetes)",
  "packageProfile": {
   "weightKg": 1.2,

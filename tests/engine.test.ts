@@ -339,6 +339,7 @@ describe('iteración 3', () => {
     const runs = Array.from({ length: 20 }, (_, k) => kpis(simulate(w, { seed: 1 + k, log: false }), w).timeMean);
     const s5 = summarize(runs.slice(0, 5)), s20 = summarize(runs);
     expect(s20.ci).toBeLessThan(s5.ci);
+    expect(summarize([0, 1]).ci).toBeCloseTo(6.353, 3); // con 2 corridas, t = 12,706 (no la aproximación)
     expect(s20.mean).toBeGreaterThanOrEqual(s20.min);
     expect(s20.mean).toBeLessThanOrEqual(s20.max);
   });

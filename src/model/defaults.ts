@@ -109,6 +109,8 @@ export interface CountryData {
   routes: { count: number; windows: { name: string; days: boolean[]; first: string; everyMin: number }[] };
   /** De la actividad de usuarios: segundos por paquete del WI-3 (también del LM-1) y paquetes por contenedor. */
   scan1Sec?: Tri; containerPkgs?: number;
+  /** Minutos entre la llegada del camión de salida y su corte (la calibración lo pone así de antes del corte). */
+  ventanaDeCargaMin?: number;
 }
 /** Jamaica calibrada: la operación real de noviembre de 2026 (un turno de 8 a 18 h de lunes a viernes; después, horas extra). */
 export function jamaicaWarehouse(): Warehouse {
@@ -147,7 +149,7 @@ export function countryFrom(d: CountryData): Warehouse {
     shifts: [{ id: uid('t'), name: T.nombre, days: days(T.dias), start: T.inicio, end: T.fin,
       breaks: T.pausa ? [{ start: T.pausa.inicio, minutes: T.pausa.minutos }] : [], productivityPct: T.productividad, costPerHour: T.costoHora, night: false, overtimeHours: T.horasExtra,
       staff: staff(T.personas) }],
-    outboundLoadWindowMin: 60,
+    outboundLoadWindowMin: d.ventanaDeCargaMin ?? 60,
     volumePct: 100,
     costs: { overtimeMultiplier: 1.5, relabelUsd: 0.05, fixed: defaultFixedCosts() },
     sorting: { type: op.sorting, sorter: structuredClone(DEFAULT_SORTER) },
