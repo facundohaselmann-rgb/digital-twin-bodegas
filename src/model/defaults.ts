@@ -47,6 +47,10 @@ const FIXED_BY_SIZE = {
   medium: { rent: 8000,  utilities: 1500, security: 2500, cleaning: 800,  pdas: 10, carts: 200, ptl: 1200, sorter: 6000, it: 500,  insurance: 400, overhead: 3000 },
   large:  { rent: 16000, utilities: 3500, security: 4000, cleaning: 1600, pdas: 30, carts: 500, ptl: 2500, sorter: 9000, it: 1000, insurance: 900, overhead: 6000 },
 };
+/** Paquetes esperados por día de la semana (lunes a domingo): cada camión cuenta según en qué % de las semanas llega. */
+export const dayPkgs = (w: Warehouse): number[] => [0, 1, 2, 3, 4, 5, 6].map(d => w.inbound.reduce((a, i) => a + (i.days[d] ? i.packages * (i.freqPct ?? 100) / 100 : 0), 0) * (w.volumePct ?? 100) / 100);
+export const weekPkgs = (w: Warehouse): number => dayPkgs(w).reduce((a, b) => a + b, 0);
+
 export type WarehouseSize = keyof typeof FIXED_BY_SIZE;
 export function defaultFixedCosts(size: WarehouseSize = 'medium'): FixedCost[] {
   const v = FIXED_BY_SIZE[size];

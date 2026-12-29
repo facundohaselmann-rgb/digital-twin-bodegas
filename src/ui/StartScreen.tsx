@@ -1,7 +1,7 @@
 /* Pantalla de inicio: elegir una bodega real de un país, un modelo de referencia o una bodega en blanco.
    Siempre crea un proyecto nuevo: las bodegas predefinidas no se modifican. */
 import { useMemo, useState } from 'preact/hooks';
-import { blankWarehouse, COUNTRIES, MODELS, type WhFactory } from '../model/defaults';
+import { blankWarehouse, COUNTRIES, MODELS, weekPkgs, type WhFactory } from '../model/defaults';
 import type { PlanBackground, Warehouse } from '../model/types';
 import { nf, t } from '../i18n';
 import logoWhite from '../assets/mailamericas-logo-white.svg';
@@ -113,7 +113,7 @@ export function StartScreen({ current, onPick, onContinue, onOpen }: Props) {
 /** Tarjeta de una bodega predefinida con su resumen; al elegirla se crea una copia nueva. */
 function WhCard({ make, action, onPick }: { make: WhFactory; action: string; onPick: (w: Warehouse, plan?: PlanBackground) => void }) {
   const w = useMemo(make, [make]);
-  const pkgs = w.inbound.reduce((a, i) => a + i.packages * i.days.filter(Boolean).length, 0) * w.volumePct / 100;
+  const pkgs = weekPkgs(w);
   const sorting = t(w.sorting.type === 'manual' ? 'cfg.stManual' : w.sorting.type === 'ptl' ? 'cfg.stPtl' : 'cfg.stSorter');
   return (
     <div class="st-wh">

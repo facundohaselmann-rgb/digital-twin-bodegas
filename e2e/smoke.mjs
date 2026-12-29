@@ -92,6 +92,12 @@ if (phRows !== 8 || phDay !== shiftBusy + ' h') errs.push('las horas por puesto 
 await pg.click('nav button:nth-child(4)'); await pg.waitForTimeout(300);
 const sections = await pg.locator('.subnav button').count();
 if (sections !== 9) errs.push('Configuración debería tener 9 secciones: ' + sections);
+// un valor fuera de rango se corrige a la vista: el campo muestra lo que se simula
+await pg.click('.subnav button:nth-child(1)');
+const reps = pg.locator('input[type=number][max="100"]').first(), reps0 = await reps.inputValue();
+await reps.fill('2.5'); await reps.blur(); await pg.waitForTimeout(100);
+if (await reps.inputValue() !== '3') errs.push('2,5 corridas no se corrigen a 3 en el campo: ' + await reps.inputValue());
+await reps.fill(reps0); await reps.blur();
 await pg.click('.subnav button:nth-child(4)'); await pg.waitForTimeout(300); await shot('config.png');
 // editar dotación del turno día (una persona más en sorting), verificar que se re-simula y deshacer
 const before = await pg.evaluate(() => document.querySelector('.runinfo')?.textContent);

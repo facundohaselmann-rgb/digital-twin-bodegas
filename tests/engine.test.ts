@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Deque, percentile } from '../src/engine/core';
 import { nextProcess, simulate } from '../src/engine/simulate';
-import { blankWarehouse, jamaicaWarehouse, referenceWarehouse, modelWarehouse } from '../src/model/defaults';
+import { blankWarehouse, jamaicaWarehouse, referenceWarehouse, modelWarehouse, pachecoWarehouse, weekPkgs } from '../src/model/defaults';
 import { TIME_KEYS } from '../src/model/types';
 import { computeCost, kpis, summarize } from '../src/engine/kpis';
 import { normalize } from '../src/model/normalize';
@@ -46,7 +46,23 @@ describe('puertas y autoelevadores', () => {
   });
 });
 
+describe('camiones de salida', () => {
+  it('la tabla incluye los últimos: sus paquetes suman todo lo despachado por Stage out', () => {
+    for (const f of [modelWarehouse, pachecoWarehouse]) {
+      const w = f(); normalize(w);
+      const r = simulate(w, { log: false });
+      expect(r.totals.unfinished).toBe(0);
+      expect(r.outbound.reduce((a, o) => a + o.pkgs, 0)).toBe(r.groups.filter(g => g.dest !== 'branch').reduce((a, g) => a + g.cpt.n, 0));
+    }
+  });
+});
+
 describe('arribos ocasionales', () => {
+  it('el volumen esperado por semana cuenta cada camión según su frecuencia', () => {
+    const w = base(), all = weekPkgs(w);
+    w.inbound.forEach(t => { t.freqPct = 25; });
+    expect(weekPkgs(w)).toBeCloseTo(all / 4, 6);
+  });
   it('un camión con frecuencia 0 nunca llega; con 50, llega en parte de las semanas simuladas; con 100, como antes', () => {
     const w = base(), n = (ws: typeof w, seed: number) => simulate(ws, { seed, log: false }).inbound.length;
     const all = n(w, 1);
