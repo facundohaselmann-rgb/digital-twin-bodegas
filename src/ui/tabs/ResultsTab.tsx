@@ -70,7 +70,7 @@ export function ResultsTab({ w, r, rep, cmp, onReport }: { w: Warehouse; r: SimR
       <div class="cards">
         <div class="stat"><div class="l">{t('res.kpiCost')}</div><div class="v">{nf(cost.perPkg, 3)} <small>USD</small></div><div class="d">{rep.s ? `± ${fmtKpi('costPerPkg', rep.s.costPerPkg.ci)} · ` : ''}{t('res.kpiCostSub', { total: usd(cost.total), inbound: nf(r.totals.inbound) })}</div></div>
         <div class="stat"><div class="l">{t('res.kpiPkgs')}</div><div class="v">{nf(r.totals.pkgs)}</div><div class="d">{t('res.kpiPkgsSub', { boxes: nf(r.totals.boxes), ulds: nf(r.totals.ulds), loose: nf(r.totals.loose) })}</div></div>
-        <div class="stat"><div class="l">{t('res.kpiDispatched')}</div><div class="v">{nf(dispatchedWeek)}</div><div class="d">{t('res.kpiCarried', { n: nf(r.totals.pkgs - dispatchedWeek - r.hospital.destroyed) })}</div></div>
+        <div class="stat"><div class="l">{t('res.kpiDispatched')}</div><div class="v">{nf(dispatchedWeek)}</div><div class="d">{t('res.kpiCarried', { n: nf(r.totals.inbound - dispatchedWeek - r.hospital.destroyed) })}</div></div>
         <div class="stat"><div class="l">{t('res.kpiCpt')}</div><div class={'v ' + (r.cpt.pct < GOAL.cptMin ? 'ko' : '')}>{pct(r.cpt.pct)}</div><div class="d">{t('res.kpiCptSub', { late: nf(r.cpt.late + r.cpt.noCpt), delay: fmtDur(r.cpt.delayMean) })}</div></div>
         <div class="stat wide2"><div class="l">{t('res.kpiTime')}</div>
           <div class="quad"><div><small>{t('res.mean')}</small><b>{hours(T.mean)}</b></div><div><small>P90</small><b>{hours(T.p90)}</b></div><div><small>P95</small><b>{hours(T.p95)}</b></div><div><small>P98</small><b>{hours(T.p98)}</b></div></div></div>

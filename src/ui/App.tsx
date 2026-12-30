@@ -84,6 +84,9 @@ export function App() {
       const n = structuredClone(p);
       fn(n);
       const act = n.scenarios.find(s => s.id === n.activeScenario) ?? n.scenarios[0];
+      // se corrige acá para que los campos muestren lo que se simula; el layout queda como se dibujó (una zona que hoy sobra puede volver a hacer falta)
+      const drawn = act.warehouse.layout;
+      normalize(act.warehouse); act.warehouse.layout = drawn;
       n.activeScenario = act.id; n.warehouse = act.warehouse;
       n.updatedAt = new Date().toISOString();
       return n;

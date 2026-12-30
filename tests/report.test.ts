@@ -34,5 +34,9 @@ describe('conclusión automática del reporte', () => {
     expect(conclusion(k, r, cmp)).toMatch(/El escenario \+20 % tiene el menor costo por paquete: 0,295 USD \(-17 % frente a Base\)/);
     cmp.s[1] = sum({ costPerPkg: 0.4 });
     expect(conclusion(k, r, cmp)).toMatch(/El escenario Base es el de menor costo/);
+    cmp.s[2] = sum({ costPerPkg: NaN }); // un escenario sin camiones no tiene costo por paquete
+    expect(conclusion(k, r, cmp)).toMatch(/El escenario Base es el de menor costo/);
+    cmp.s[0] = sum({ costPerPkg: NaN });
+    expect(conclusion(k, r, cmp)).not.toMatch(/El escenario|undefined/);
   });
 });

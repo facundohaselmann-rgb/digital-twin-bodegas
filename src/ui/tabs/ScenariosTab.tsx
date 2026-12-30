@@ -1,5 +1,6 @@
 import { KPI_KEYS, type KpiKey, type Summary } from '../../engine/kpis';
 import { PROCESSES, type Project, type Warehouse } from '../../model/types';
+import { weekPkgs } from '../../model/defaults';
 import { OptimizeCard, SweepCard, type Optimizer } from './Optimize';
 import { In } from '../components/inputs';
 import { nf, pct, t } from '../../i18n';
@@ -64,7 +65,7 @@ export function ScenariosTab({ project, onActivate, onDuplicate, onRename, onDel
           <thead><tr><th>{t('sc.name')}</th><th></th><th></th><th></th></tr></thead>
           <tbody>{project.scenarios.map(s => {
             const w = s.warehouse, active = s.id === project.activeScenario;
-            const pkgs = w.inbound.reduce((a, i) => a + i.packages * i.days.filter(Boolean).length, 0) * w.volumePct / 100;
+            const pkgs = weekPkgs(w);
             const people = Math.max(0, ...w.shifts.map(x => PROCESSES.reduce((a, p) => a + x.staff[p], 0)));
             return (
               <tr key={s.id} class={active ? 'active' : ''}>

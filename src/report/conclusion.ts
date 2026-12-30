@@ -16,8 +16,9 @@ export function conclusion(k: Kpis, r: SimResult, cmp: Comparison | null): strin
   else if (bad.length === 1) out.push(t('con.cptOne', { g: bad[0].name, pct: nf(bad[0].cpt.pct * 100, 1) + ' %' }));
   else out.push(t('con.cptMany', { list: bad.map(g => `${g.name} (${nf(g.cpt.pct * 100, 1)} %)`).join(', ') }));
   if (cmp && cmp.s.length > 1) {
-    const costs = cmp.s.map(s => s.costPerPkg.mean), best = costs.indexOf(Math.min(...costs));
-    out.push(best === 0 ? t('con.baseBest', { base: cmp.names[0] })
+    // un escenario sin paquetes no tiene costo por paquete: no compite, y si es la base no hay contra qué comparar
+    const costs = cmp.s.map(s => (Number.isFinite(s.costPerPkg.mean) ? s.costPerPkg.mean : Infinity)), best = costs.indexOf(Math.min(...costs));
+    if (costs[0] < Infinity) out.push(best === 0 ? t('con.baseBest', { base: cmp.names[0] })
       : t('con.best', { name: cmp.names[best], cost: nf(costs[best], 3), d: nf(((costs[best] - costs[0]) / costs[0]) * 100, 0) + ' %', base: cmp.names[0] }));
   }
   return out.join(' ');

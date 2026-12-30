@@ -818,8 +818,8 @@ export function simulate(W: Warehouse, opt: SimOptions = {}): SimResult {
     if (e.t > HORIZON) break;
     now = e.t;
     e.fn();
-    // todo lo que llegó en la semana ya salió: no hace falta seguir simulando
-    if (inboundLeft === 0 && unfinished === 0 && !e.sample) break;
+    // todo lo que llegó en la semana ya se cargó y sus camiones salieron: no hace falta seguir simulando
+    if (inboundLeft === 0 && unfinished === 0 && !e.sample && !present.some(l => l.some(k => k.units))) break;
   }
   const samplesOut = samples.filter(s => s.t <= Math.max(WEEK, endT) + 60);
 

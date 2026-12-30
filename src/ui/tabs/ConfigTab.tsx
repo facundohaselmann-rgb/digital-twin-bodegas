@@ -3,7 +3,7 @@ import { useWh } from '../store';
 import { Check, DaysToggle, Field, In, Num, Select, Text, Time } from '../components/inputs';
 import { nf, t } from '../../i18n';
 import { COST_CATEGORIES, LEGS, STAFFED, TIME_KEYS, type Days, type TimeKey, type Warehouse } from '../../model/types';
-import { MON_SAT, uid } from '../../model/defaults';
+import { dayPkgs, MON_SAT, uid } from '../../model/defaults';
 import { SECOND_KEYS } from '../../engine/simulate';
 import { DAY, fmtHM, hm } from '../../model/time';
 
@@ -134,7 +134,7 @@ function InboundCard() {
   const [gen, setGen] = useState({ trucks: 2, from: '07:00', to: '16:00', pkgs: 3500, days: [...MON_SAT] as Days, boxes: 70, uld: 20, loose: 10 });
   const generate = () => {
     if (!confirm(t('cfg.genConfirm'))) return;
-    const a = hm(gen.from) ?? 420, b = hm(gen.to) ?? 960, n = Math.max(1, Math.round(gen.trucks));
+    const a = hm(gen.from) ?? 420, to = hm(gen.to) ?? 960, b = to < a ? to + DAY : to /* cruza la medianoche */, n = Math.max(1, Math.round(gen.trucks));
     update(o => {
       o.inbound = [...Array(n)].map((_, i) => ({
         id: uid('i'), name: `${t('cfg.truckName')} ${i + 1}`, days: [...gen.days] as Days,
@@ -210,12 +210,11 @@ function InboundCard() {
 
 function WeekCalendar({ w }: { w: Warehouse }) {
   const H = 260, scale = (w.volumePct ?? 100) / 100;
-  const totals = [0, 0, 0, 0, 0, 0, 0];
+  const totals = dayPkgs(w);
   const blocks: { d: number; top: number; label: string; pk: number; occ: boolean }[] = [];
   w.inbound.forEach(tr => tr.days.forEach((on, d) => {
     if (!on) return;
     const m = hm(tr.arrival) ?? 0, f = (tr.freqPct ?? 100) / 100;
-    totals[d] += tr.packages * scale * f;
     blocks.push({ d, top: (m / DAY) * H, label: `${tr.arrival} · ${tr.name}` + (f < 1 ? ` · ${t('cfg.freqLabel', { n: Math.round(f * 100) })}` : ''), pk: Math.round(tr.packages * scale), occ: f < 1 });
   }));
   return (
